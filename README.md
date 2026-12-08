@@ -1,11 +1,7 @@
-<div align="center">
-  <h1>SamePath</h1>
-  <p><b>Full-stack deterministic LLM inference across GPU generations and vendors</b></p>
-  <p>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
-    <a href="https://arxiv.org/abs/2612.11575"><img src="https://img.shields.io/badge/arXiv-2612.11575-b31b1b.svg" alt="arXiv:2612.11575"></a>
-  </p>
-</div>
+# SamePath: Full-Stack Deterministic LLM Inference Across GPU Generations and Vendors
+
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![arXiv:2612.11575](https://img.shields.io/badge/arXiv-2612.11575-b31b1b.svg)](https://arxiv.org/abs/2612.11575)
 
 > [!NOTE]
 > **Code Release Status**: We are currently finishing code cleanup and packaging for our SGLang v0.5.21 fork (~17,900 lines across Python, Triton, CUDA, HIP, and CuTe DSL). The full source code, kernels, and check-gate verification scripts will be released in this repository within **~2 weeks**. Feel free to **Star** or **Watch** this repository to be notified upon release.
