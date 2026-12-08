@@ -1,4 +1,11 @@
-# SamePath: Full-Stack Deterministic LLM Inference Across GPU Generations and Vendors
+<div align="center">
+  <h1>SamePath</h1>
+  <p><b>Full-stack deterministic LLM inference across GPU generations and vendors</b></p>
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
+    <a href="https://arxiv.org/abs/2612.11575"><img src="https://img.shields.io/badge/arXiv-2612.11575-b31b1b.svg" alt="arXiv:2612.11575"></a>
+  </p>
+</div>
 
 > [!NOTE]
 > **Code Release Status**: We are currently finishing code cleanup and packaging for our SGLang v0.5.21 fork (~17,900 lines across Python, Triton, CUDA, HIP, and CuTe DSL). The full source code, kernels, and check-gate verification scripts will be released in this repository within **~2 weeks**. Feel free to **Star** or **Watch** this repository to be notified upon release.
@@ -24,3 +31,16 @@
 - **High Deterministic Throughput**:
   - *Without speculation*: retains **60–81%** of default throughput within a GPU family (`Family`) and up to **55%** across vendors (`XV`), outperforming SGLang's same-GPU deterministic mode on H100 Qwen3-8B by **1.84–2.60×** (`Family`) and **1.33–2.03×** (`XV`, $c \le 32$), and retaining **64%** of default throughput on B200 (vs. 35% for vLLM's batch-invariant mode).
   - *With bit-identical speculative decoding ($c=8$)*: lifts throughput to **99–128%** of non-speculative default under `Family` on H100 and **69–112%** under `XV` across NVIDIA H100 and AMD MI300X, surpassing SGLang's non-speculative deterministic mode on every tested model across both vendors.
+
+## Citation
+
+If you find SamePath useful in your research, please cite our paper:
+
+```bibtex
+@article{wang2026samepath,
+  title   = {{SamePath}: Full-Stack Deterministic {LLM} Inference Across {GPU} Generations and Vendors},
+  author  = {Yifei Wang and Jianxing Qin and Hancheng Ye and Qinsi Wang and Tingjun Chen and Hai ``Helen'' Li and Danyang Zhuo and Yiran Chen},
+  journal = {arXiv preprint arXiv:2612.11575},
+  year    = {2026}
+}
+```
