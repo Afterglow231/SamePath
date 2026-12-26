@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/hero-banner.svg" width="100%" alt="SamePath — Bit-identical LLM inference across NVIDIA, AMD, and TPU.">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/hero-banner-dark.svg">
+    <img src="assets/hero-banner.svg" width="100%" alt="SamePath — Bit-identical LLM inference across NVIDIA, AMD, and TPU.">
+  </picture>
 </p>
 
 <p align="center">

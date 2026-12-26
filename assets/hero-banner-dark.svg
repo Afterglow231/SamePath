@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280">
+  <title>SamePath — Bit-identical LLM inference across NVIDIA, AMD, and TPU</title>
+  <defs>
+    <linearGradient id="outRail" gradientUnits="userSpaceOnUse" x1="836" y1="140" x2="914" y2="140">
+      <stop offset="0%" stop-color="#58A6FF"/>
+      <stop offset="100%" stop-color="#F0F6FC"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Matte GitHub Dark canvas with subtle hairline -->
+  <rect x="1" y="1" width="1198" height="278" rx="16" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+
+  <!-- Left: Clean Typographic Wordmark + High-Legibility Subtitle -->
+  <g transform="translate(54, 0)" font-family="DejaVu Sans, Liberation Sans, Helvetica, Arial, sans-serif">
+    <text x="0" y="122" font-size="62" font-weight="bold" fill="#F0F6FC">Same</text>
+    <text x="167" y="122" font-size="62" font-weight="bold" fill="#58A6FF">Path</text>
+    <text x="2" y="168" font-size="24" font-weight="500" fill="#D0D7DE">Bit-identical LLM inference</text>
+    <text x="2" y="201" font-size="24" font-weight="500" fill="#D0D7DE">across NVIDIA, AMD, and TPU.</text>
+  </g>
+
+  <!-- Right: Converging Paths Visual Metaphor -->
+  <g font-family="DejaVu Sans, Liberation Sans, Helvetica, Arial, sans-serif">
+    <!-- Three hardware lanes -->
+    <circle cx="560" cy="70" r="7" fill="#58A6FF"/>
+    <text x="580" y="78" font-size="22" font-weight="bold" fill="#F0F6FC">NVIDIA</text>
+
+    <circle cx="560" cy="140" r="7" fill="#BC8CFF"/>
+    <text x="580" y="148" font-size="22" font-weight="bold" fill="#F0F6FC">AMD</text>
+
+    <circle cx="560" cy="210" r="7" fill="#3FB950"/>
+    <text x="580" y="218" font-size="22" font-weight="bold" fill="#F0F6FC">TPU</text>
+
+    <!-- Converging rails -->
+    <path d="M 684 70 C 760 70, 760 140, 830 140" fill="none" stroke="#58A6FF" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M 684 140 L 830 140" fill="none" stroke="#BC8CFF" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M 684 210 C 760 210, 760 140, 830 140" fill="none" stroke="#3FB950" stroke-width="3.6" stroke-linecap="round"/>
+
+    <!-- Single merged canonical rail (userSpaceOnUse gradient so horizontal lines always render) -->
+    <path d="M 838 140 L 908 140" fill="none" stroke="url(#outRail)" stroke-width="4.2" stroke-linecap="round"/>
+    <polygon points="904,131 921,140 904,149" fill="#F0F6FC"/>
+
+    <!-- Focal convergence node -->
+    <circle cx="834" cy="140" r="8.5" fill="#0D1117" stroke="#F0F6FC" stroke-width="3"/>
+
+    <!-- Terminal output (open typography, high legibility) -->
+    <text x="938" y="135" font-family="DejaVu Sans Mono, Liberation Mono, Consolas, monospace" font-size="29" font-weight="bold" fill="#F0F6FC">0xB8180000</text>
+    <text x="938" y="166" font-size="19.5" font-weight="500" fill="#C9D1D9">identical FP32 bits</text>
+  </g>
+</svg>
