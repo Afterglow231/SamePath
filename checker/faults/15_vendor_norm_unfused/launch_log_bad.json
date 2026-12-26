@@ -1,0 +1,45 @@
+{
+ "format": "samepath-launch-log/2",
+ "arch": "sm100",
+ "versions": {},
+ "env": {
+  "SGLANG_DET_PRESET": "family"
+ },
+ "engine_pdl": false,
+ "installed_after": [],
+ "unseen_packages": [],
+ "files": {},
+ "graphs": {
+  "replays": 0,
+  "replays_of_unrecorded_graphs": 0
+ },
+ "note": "synthetic recorder fixture",
+ "exact_ops": {},
+ "other_libraries": [],
+ "kernels": [
+  {
+   "name": "FusedAddRMSNormKernel.kernel",
+   "qualname": "FusedAddRMSNormKernel.kernel",
+   "file": "flashinfer",
+   "lang": "cute",
+   "attrs": {
+    "pdl": false
+   },
+   "flags": {},
+   "hash": null,
+   "phase": "serve",
+   "captured": false,
+   "model": null,
+   "count": 1,
+   "torch_ops_logged": true,
+   "site": {
+    "file": "srt/layers/layernorm.py",
+    "line": 1209,
+    "func": "GemmaRMSNorm._forward_impl",
+    "call": "fused_fn"
+   }
+  }
+ ],
+ "torch_ops": [],
+ "collectives": []
+}

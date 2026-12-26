@@ -1,0 +1,47 @@
+{
+ "engine": "sample",
+ "kernels": [
+  {
+   "name": "_xv_log_softmax_kernel",
+   "file": "srt/batch_invariant_ops/xv_kernels.py",
+   "lang": "triton",
+   "launch_sites": [
+    {
+     "file": "srt/batch_invariant_ops/xv_kernels.py",
+     "func": "xv_log_softmax",
+     "fingerprint": "4565a09269c805c7"
+    }
+   ],
+   "plan_op": "log_softmax",
+   "tier": [
+    "xv"
+   ],
+   "arch": [
+    "sm90",
+    "sm100"
+   ],
+   "attrs": {
+    "pdl": false,
+    "fp_fusion": false
+   },
+   "evidence": {
+    "op_test": null,
+    "status": "registry"
+   },
+   "fingerprint": "97e2e40ab9e09e2f"
+  }
+ ],
+ "torch_sites": [
+  {
+   "file": "srt/layers/sampler.py",
+   "func": "Sampler.forward",
+   "call": "torch.argmax",
+   "n": 0,
+   "fingerprint": "47524feedd9e9935",
+   "reason": "sample: torch",
+   "disposition": "plan_op",
+   "plan_op": "sample"
+  }
+ ],
+ "pdl_gates": {}
+}

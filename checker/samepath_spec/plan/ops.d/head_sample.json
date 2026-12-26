@@ -1,0 +1,780 @@
+[
+ {
+  "op": "softcap",
+  "tier": "xv",
+  "title": "cap * tanh(x / cap) on the logits",
+  "version": "xv-1",
+  "applies_to": "Gemma 4",
+  "params": {
+   "cap": 30.0
+  },
+  "uses": [
+   "fn_div",
+   "fn_tanh"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   },
+   {
+    "name": "cap",
+    "dtype": "fp32",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "t = div(x, cap)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_div"
+    ]
+   },
+   {
+    "do": "u = tanh(t)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_tanh"
+    ]
+   },
+   {
+    "do": "y = cap * u",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "not rounded to bf16: the logits buffer is fp32"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [
+   "softcap"
+  ],
+  "compiled_rules": [
+   "no_approx_math",
+   "no_tensor_core"
+  ],
+  "ref": "samepath_spec.ref.ops:softcap",
+  "source": [],
+  "source_note": "Gemma 4 operator for the TPU extension."
+ },
+ {
+  "op": "temperature_div",
+  "tier": "xv",
+  "title": "Logits divided by the temperature",
+  "version": "xv-1",
+  "inputs": [
+   {
+    "name": "logits",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   },
+   {
+    "name": "temperature",
+    "dtype": "fp32",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "y = x / temperature, the correctly rounded IEEE quotient",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "not fn_div; greedy requests skip this operator"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "limits": [
+   "PyTorch library operation. Validate with output fixtures."
+  ],
+  "graph_rules": [
+   "not_in_graph"
+  ],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:temperature_div",
+  "source": [
+   "srt/layers/sampler.py:Sampler.forward",
+   "srt/speculative/eagle_utils.py:_det_verify_pick_rows"
+  ]
+ },
+ {
+  "op": "log_softmax",
+  "tier": "xv",
+  "title": "Log-probabilities of a row of logits",
+  "version": "xv-1",
+  "params": {
+   "fraction_bits": 40
+  },
+  "uses": [
+   "fn_exp",
+   "fn_log"
+  ],
+  "inputs": [
+   {
+    "name": "logits",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "lp",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "m = max of the row",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "e = exp(x - m), in [0, 1]",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp"
+    ]
+   },
+   {
+    "do": "q = integer part of e * 2^40",
+    "dtype": "int64",
+    "round": "trunc"
+   },
+   {
+    "do": "s = sum of q",
+    "dtype": "int64",
+    "round": "exact"
+   },
+   {
+    "do": "s as fp32, times 2^-40",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "z = m + log(s)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_log"
+    ]
+   },
+   {
+    "do": "lp = x - z",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_fixed_point",
+   "fraction_bits": 40,
+   "scale": "fixed: every term is in [0, 1]",
+   "accumulator": "int64",
+   "over": "V"
+  },
+  "limits": [
+   "at most 2^22 tokens in the vocabulary: 2^22 terms of at most 2^40 fit in int64"
+  ],
+  "graph_rules": [
+   "not_in_graph"
+  ],
+  "compiled_rules": [
+   "no_approx_math",
+   "no_tensor_core"
+  ],
+  "ref": "samepath_spec.ref.ops:log_softmax",
+  "source": [
+   "srt/batch_invariant_ops/xv_kernels.py:xv_log_softmax",
+   "srt/batch_invariant_ops/xv_kernels.py:_xv_log_softmax_kernel",
+   "srt/layers/logprob_processor.py:compute_spec_logprobs",
+   "srt/layers/logprob_processor.py:det_log_softmax"
+  ]
+ },
+ {
+  "op": "top_k_top_p_mask",
+  "tier": "xv",
+  "title": "Tokens outside the top-k and top-p set get -infinity",
+  "version": "xv-1",
+  "params": {
+   "fraction_bits": 40
+  },
+  "uses": [
+   "fn_exp"
+  ],
+  "inputs": [
+   {
+    "name": "lp",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   },
+   {
+    "name": "top_k",
+    "dtype": "int64",
+    "shape": [
+     "M"
+    ]
+   },
+   {
+    "name": "top_p",
+    "dtype": "fp32",
+    "shape": [
+     "M"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "lp",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "e = exp(lp)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp"
+    ]
+   },
+   {
+    "do": "q = integer part of e * 2^40",
+    "dtype": "int64",
+    "round": "trunc"
+   },
+   {
+    "do": "order: lp from high to low; equal values by token id",
+    "dtype": "int64",
+    "round": "exact",
+    "note": "a stable sort"
+   },
+   {
+    "do": "before(token) = sum of q over the tokens ahead of it",
+    "dtype": "int64",
+    "round": "exact"
+   },
+   {
+    "do": "limit = integer part of fp32(top_p) * 2^40; no limit if top_p >= 1",
+    "dtype": "int64",
+    "round": "trunc"
+   },
+   {
+    "do": "a token stays if its rank < top_k and before <= limit",
+    "dtype": "bool",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_fixed_point",
+   "fraction_bits": 40,
+   "scale": "fixed: every term is in [0, 1]",
+   "accumulator": "int64",
+   "over": "V"
+  },
+  "limits": [
+   "min-p is not part of the plan: the engine refuses such a request"
+  ],
+  "graph_rules": [
+   "not_in_graph"
+  ],
+  "compiled_rules": [
+   "no_approx_math",
+   "no_tensor_core"
+  ],
+  "ref": "samepath_spec.ref.ops:top_k_top_p_mask",
+  "source": [
+   "srt/batch_invariant_ops/xv_kernels.py:xv_top_k_top_p_mask",
+   "srt/batch_invariant_ops/xv_kernels.py:_xv_fixed_prob_kernel"
+  ]
+ },
+ {
+  "op": "sample",
+  "tier": "xv",
+  "title": "The next token: argmax, or Gumbel-max with noise from a hash of seed, position and token",
+  "version": "xv-1",
+  "params": {
+   "hash_range": 4294967295.0,
+   "largest_log": -2.3283064365386963e-10,
+   "screening_margin": 0.01
+  },
+  "inputs": [
+   {
+    "name": "lp",
+    "dtype": "fp32",
+    "shape": [
+     "V"
+    ]
+   },
+   {
+    "name": "seed",
+    "dtype": "uint64",
+    "shape": []
+   },
+   {
+    "name": "position",
+    "dtype": "int64",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "token",
+    "dtype": "int64",
+    "shape": []
+   }
+  ],
+  "steps": [
+   {
+    "do": "temperature 0: the token with the largest logit",
+    "dtype": "int64",
+    "round": "exact"
+   },
+   {
+    "do": "h = murmur3 hash of (seed low, seed high, position, token id)",
+    "dtype": "uint32",
+    "round": "exact"
+   },
+   {
+    "do": "u = h / (2^32 - 1)",
+    "dtype": "fp64",
+    "round": "rn_fp64"
+   },
+   {
+    "do": "a = -min(max(log(u), -DBL_MAX), -2^-32)",
+    "dtype": "fp64",
+    "round": "gpu_libm",
+    "hw": true
+   },
+   {
+    "do": "g = -log(a)",
+    "dtype": "fp64",
+    "round": "gpu_libm",
+    "hw": true
+   },
+   {
+    "do": "v = g + lp",
+    "dtype": "fp64",
+    "round": "rn_fp64"
+   },
+   {
+    "do": "the token with the largest v; equal values: the smallest id",
+    "dtype": "int64",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "limits": [
+   "Sampling uses the GPU library FP64 logarithm. Record library versions and exercise closely spaced scores.",
+   "on NVIDIA a first pass in fp32 with a margin of 0.01 selects candidates; only they are evaluated in fp64. The vendor's fp32 log1p in the first pass rounds toward zero inside; its error is far below the margin",
+   "Greedy decoding uses torch.argmax with first-index tie breaking."
+  ],
+  "graph_rules": [
+   "not_in_graph"
+  ],
+  "compiled_rules": [
+   "allow_approx_math",
+   "allow_directed_rounding",
+   "no_tensor_core"
+  ],
+  "ref": "samepath_spec.ref.ops:sample",
+  "ref_note": "uses the host's fp64 log, which can differ from the GPU's in the last bits; return_gap shows how far the runner-up is",
+  "source": [
+   "srt/layers/sampler.py:multinomial_with_seed",
+   "srt/layers/sampler.py:_multinomial_with_seed_ref",
+   "srt/layers/det_gumbel.py:multinomial_with_seed_fast"
+  ]
+ },
+ {
+  "op": "log_softmax",
+  "tier": "family",
+  "title": "Log-probabilities of a row of logits with the compiler's reduction",
+  "version": "family-1",
+  "params": {
+   "block": 1024
+  },
+  "inputs": [
+   {
+    "name": "logits",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "lp",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "m = max of the row",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "e = exp(x - m)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "s = s + sum(block), blocks of 1024 in increasing order; inside a block the tree the compiler builds",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "z = log(s)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "lp = (x - m) - z",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   }
+  ],
+  "reduction": {
+   "kind": "compiler_tree",
+   "order": "blocks of 1024 in increasing token id; the tree inside a block follows from the launch configuration",
+   "over": "V"
+  },
+  "limits": [
+   "the tree inside a block follows from the launch configuration, which is fixed",
+   "a row whose length is not a multiple of 4 is padded with -infinity to one, so that its place in the batch does not matter"
+  ],
+  "graph_rules": [
+   "not_in_graph"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "hardware exponential and logarithm, compiler tree",
+  "source": [
+   "srt/batch_invariant_ops/batch_invariant_ops.py:_log_softmax_kernel",
+   "srt/layers/det_nucleus.py:softmax_aligned"
+  ]
+ },
+ {
+  "op": "temperature_div",
+  "tier": "family",
+  "title": "Logits divided by the temperature",
+  "version": "family-1",
+  "inputs": [
+   {
+    "name": "logits",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   },
+   {
+    "name": "temperature",
+    "dtype": "fp32",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "y = x / temperature, the correctly rounded IEEE quotient",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "not fn_div; greedy requests skip this operator"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [
+   "not_in_graph"
+  ],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:temperature_div",
+  "source": [
+   "srt/layers/sampler.py:Sampler.forward",
+   "srt/speculative/eagle_utils.py:_det_verify_pick_rows"
+  ]
+ },
+ {
+  "op": "top_k_top_p_mask",
+  "tier": "family",
+  "title": "Tokens outside the top-k and top-p set are not drawn",
+  "version": "family-1",
+  "params": {
+   "fraction_bits": 40
+  },
+  "inputs": [
+   {
+    "name": "p",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   },
+   {
+    "name": "top_k",
+    "dtype": "int64",
+    "shape": [
+     "M"
+    ]
+   },
+   {
+    "name": "top_p",
+    "dtype": "fp32",
+    "shape": [
+     "M"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "keep",
+    "dtype": "bool",
+    "shape": [
+     "M",
+     "V"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "q = integer part of p * 2^40",
+    "dtype": "int64",
+    "round": "trunc",
+    "note": "p comes from the softmax of the operator sample"
+   },
+   {
+    "do": "order: p from high to low; equal values by token id",
+    "dtype": "int64",
+    "round": "exact",
+    "note": "a stable sort"
+   },
+   {
+    "do": "before(token) = sum of q over the tokens ahead of it",
+    "dtype": "int64",
+    "round": "exact"
+   },
+   {
+    "do": "limit = integer part of fp32(top_p) * 2^40; no limit if top_p >= 1",
+    "dtype": "int64",
+    "round": "trunc"
+   },
+   {
+    "do": "a token stays if its rank < top_k and before <= limit",
+    "dtype": "bool",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_fixed_point",
+   "fraction_bits": 40,
+   "scale": "fixed: every term is in [0, 1]",
+   "accumulator": "int64",
+   "over": "V"
+  },
+  "limits": [
+   "min-p is not part of the plan: the engine refuses such a request",
+   "PyTorch library operation. Validate with output fixtures."
+  ],
+  "graph_rules": [
+   "not_in_graph"
+  ],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:nucleus_support",
+  "source": [
+   "srt/layers/det_nucleus.py:nucleus_support",
+   "srt/layers/det_nucleus.py:mass_limit"
+  ]
+ },
+ {
+  "op": "sample",
+  "tier": "family",
+  "title": "The next token: argmax, or Gumbel-max with noise from a hash of seed, position and an index",
+  "version": "family-1",
+  "params": {
+   "hash_range": 4294967295.0,
+   "largest_log": -2.3283064365386963e-10,
+   "screening_margin": 0.01
+  },
+  "inputs": [
+   {
+    "name": "logits",
+    "dtype": "fp32",
+    "shape": [
+     "V"
+    ]
+   },
+   {
+    "name": "seed",
+    "dtype": "uint64",
+    "shape": []
+   },
+   {
+    "name": "position",
+    "dtype": "int64",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "token",
+    "dtype": "int64",
+    "shape": []
+   }
+  ],
+  "steps": [
+   {
+    "do": "temperature 0: the token with the largest logit",
+    "dtype": "int64",
+    "round": "exact"
+   },
+   {
+    "do": "p = softmax(logits), after the division by the temperature",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "the softmax of PyTorch: hardware exponential, and a sum whose order follows from the length of the row"
+   },
+   {
+    "do": "row without a limit: lp = log(p); index = token id",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "function of the GPU library: its last bits belong to the GPU family"
+   },
+   {
+    "do": "row with top-k or top-p: lp = log(p) for the tokens of the set; index = rank in the order of top_k_top_p_mask",
+    "dtype": "fp64",
+    "round": "gpu_libm",
+    "hw": true
+   },
+   {
+    "do": "h = murmur3 hash of (seed low, seed high, position, index)",
+    "dtype": "uint32",
+    "round": "exact"
+   },
+   {
+    "do": "u = h / (2^32 - 1)",
+    "dtype": "fp64",
+    "round": "rn_fp64"
+   },
+   {
+    "do": "a = -min(max(log(u), -DBL_MAX), -2^-32)",
+    "dtype": "fp64",
+    "round": "gpu_libm",
+    "hw": true
+   },
+   {
+    "do": "g = -log(a)",
+    "dtype": "fp64",
+    "round": "gpu_libm",
+    "hw": true
+   },
+   {
+    "do": "v = g + lp",
+    "dtype": "fp64",
+    "round": "rn_fp64"
+   },
+   {
+    "do": "the token with the largest v; equal values: the smallest index",
+    "dtype": "int64",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "limits": [
+   "Sampling uses the GPU library FP64 logarithm. Record library versions and exercise closely spaced scores.",
+   "on NVIDIA a first pass in fp32 with a margin of 0.01 selects candidates; only they are evaluated in fp64. The vendor's fp32 log1p in the first pass rounds toward zero inside; its error is far below the margin",
+   "Greedy decoding uses torch.argmax with first-index tie breaking.",
+   "a row without a limit takes its noise by token id, whatever the other requests of its batch ask for"
+  ],
+  "graph_rules": [
+   "not_in_graph"
+  ],
+  "compiled_rules": [
+   "allow_approx_math",
+   "allow_directed_rounding",
+   "no_tensor_core"
+  ],
+  "ref": "samepath_spec.ref.ops:sample",
+  "ref_note": "starts at lp: the softmax and the logarithm of p need the GPU. Uses the host's fp64 log, which can differ from the GPU's in the last bits",
+  "source": [
+   "srt/layers/sampler.py:Sampler.forward",
+   "srt/layers/det_nucleus.py:seeded_nucleus_draw",
+   "srt/layers/det_nucleus.py:softmax_aligned",
+   "srt/layers/det_gumbel.py:multinomial_with_seed_fast",
+   "srt/speculative/eagle_utils.py:_det_verify_pick_rows"
+  ]
+ }
+]

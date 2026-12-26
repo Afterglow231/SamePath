@@ -1,0 +1,52 @@
+{
+ "engine": "sample",
+ "kernels": [
+  {
+   "name": "example_kernel",
+   "file": "srt/batch_invariant_ops/example_cuda.py",
+   "lang": "cuda",
+   "launch_sites": [
+    {
+     "file": "srt/batch_invariant_ops/example_cuda.py",
+     "func": "example_kernel",
+     "fingerprint": "1ce850ee291a7de5"
+    }
+   ],
+   "plan_op": "gdn_recurrence",
+   "tier": [
+    "xv"
+   ],
+   "arch": [
+    "sm90",
+    "sm100"
+   ],
+   "attrs": {
+    "pdl": false
+   },
+   "evidence": {
+    "op_test": null,
+    "status": "registry"
+   },
+   "fingerprint": "a264712c9ae46b92"
+  }
+ ],
+ "torch_sites": [
+  {
+   "file": "srt/batch_invariant_ops/example_cuda.py",
+   "func": "_ext",
+   "call": "load_inline",
+   "n": 0,
+   "fingerprint": "118a649d17ae31a8",
+   "reason": "sample: build",
+   "disposition": "exact",
+   "plan_op": null
+  }
+ ],
+ "pdl_gates": {
+  "srt/batch_invariant_ops/example_cuda.py": {
+   "env": [
+    "SGLANG_DET_EXAMPLE_EARLY"
+   ]
+  }
+ }
+}

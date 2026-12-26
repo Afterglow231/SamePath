@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.so
+/engine/build/
+/build/
+/out/
+/verify/recordings/
+/.venv*/
+/answers.json
+/engine/build-*/
+.pytest_cache/

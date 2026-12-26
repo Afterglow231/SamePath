@@ -1,0 +1,618 @@
+[
+ {
+  "op": "embed",
+  "tier": "xv",
+  "title": "Token embedding: a table row",
+  "version": "xv-1",
+  "inputs": [
+   {
+    "name": "table",
+    "dtype": "bf16",
+    "shape": [
+     "V",
+     "H"
+    ]
+   },
+   {
+    "name": "ids",
+    "dtype": "int64",
+    "shape": [
+     "T"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "h",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "H"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "h = table[id]",
+    "dtype": "bf16",
+    "round": "exact"
+   },
+   {
+    "do": "Gemma: h * sqrt(H), the scalar rounded to fp32",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "H = 2816: 53.06599807739258"
+   },
+   {
+    "do": "Gemma: result",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [
+   "embedding_lookup"
+  ],
+  "compiled_rules": [
+   "no_tensor_core"
+  ],
+  "ref": "samepath_spec.ref.ops:embed",
+  "source": [
+   "srt/layers/vocab_parallel_embedding.py:VocabParallelEmbedding._embed_local_shard",
+   "kernels/ops/embeddings/vocab_parallel_embedding.py:_vocab_parallel_embedding_kernel"
+  ]
+ },
+ {
+  "op": "linear",
+  "tier": "xv",
+  "title": "Matrix product of a bf16 input with a bf16 weight, on int8 tensor cores with an exact integer sum per 128 columns",
+  "version": "xv-1",
+  "applies_to": "q/k/v, o_proj, gate/up/down, router, output head, and the projections of the linear-attention block",
+  "params": {
+   "block": 128,
+   "block_fraction_bits": 21,
+   "digit_base": 256,
+   "digit_planes": 3,
+   "products": [
+    "hh",
+    "hm",
+    "mh",
+    "hl",
+    "mm",
+    "lh",
+    "ml",
+    "lm"
+   ],
+   "scale_exponent": -42,
+   "flush_below": 5.421010862427522e-20,
+   "grid_cells": 4
+  },
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "K"
+    ]
+   },
+   {
+    "name": "w",
+    "dtype": "bf16",
+    "shape": [
+     "N",
+     "K"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "weight blocks of 128 columns with 0 < max|w| < 2^-64 are set to zero, once, when the weight is loaded",
+    "dtype": "bf16",
+    "round": "exact"
+   },
+   {
+    "do": "per row and block b of 128 columns: e = (exponent field of max|v|) - 127, or 0 if the block is all zero; for x (ea) and w (eb)",
+    "dtype": "int32",
+    "round": "exact"
+   },
+   {
+    "do": "q = integer part of v * 2^(21 - e), |q| < 2^22",
+    "dtype": "int32",
+    "round": "trunc",
+    "note": "bf16 has 8 significant bits: values within 2^14 of the block maximum are kept exactly"
+   },
+   {
+    "do": "digits of q in base 256, balanced: u = (q + 0x808080) xor 0x808080; hi, mid, lo = int8 of u >> 16, u >> 8, u",
+    "dtype": "int8",
+    "round": "exact",
+    "note": "q = hi 2^16 + mid 2^8 + lo; |hi| <= 64, |mid| <= 128, |lo| <= 128"
+   },
+   {
+    "do": "eight int8 dot products over the block: hh, hm, mh, hl, mm, lh, ml, lm (first letter x, second w)",
+    "dtype": "int32",
+    "round": "exact",
+    "note": "the ninth, lo * lo, is not computed: this is a rule of the plan, not an approximation left to a kernel"
+   },
+   {
+    "do": "S = hh 2^32 + (hm + mh) 2^24 + (hl + mm + lh) 2^16 + (ml + lm) 2^8",
+    "dtype": "int64",
+    "round": "exact",
+    "note": "int64, or two int32 sums and one fma that rounds the same value once"
+   },
+   {
+    "do": "t = S as fp32",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "t * 2^(ea + eb - 42)",
+    "dtype": "fp32",
+    "round": "exact",
+    "note": "exact while the result is a normal number"
+   },
+   {
+    "do": "acc = acc + t, from acc = 0, blocks in increasing K",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "columns split over GPUs (o_proj, down_proj, shared-expert down): K is cut into 4 equal cells; every cell has its own blocks from its first column and its own acc from 0",
+    "dtype": "fp32",
+    "round": "exact",
+    "note": "a last block of fewer than 128 columns stands as it is; kernels pad it with zero columns, which add nothing"
+   },
+   {
+    "do": "each cell c0..c3 is rounded",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "(c0 + c1) + (c2 + c3)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "1, 2 or 4 GPUs hold 4, 2 or 1 cells each and form the same sum: see all_reduce_tree"
+   },
+   {
+    "do": "bias, if there is one, is added; with cells it is added to the rounded sum of the cells",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y = result",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_int",
+   "group": 128,
+   "over": "K",
+   "accumulator": "int32",
+   "then": {
+    "kind": "fixed_tree",
+    "tree": "acc = ((0 + t0) + t1) + ... in increasing K",
+    "dtype": "fp32",
+    "then": {
+     "kind": "fixed_tree",
+     "tree": "(c0 + c1) + (c2 + c3)",
+     "leaves": 4,
+     "leaf_dtype": "bf16",
+     "dtype": "fp32",
+     "applies_to": "layers whose K is split over GPUs"
+    }
+   }
+  },
+  "limits": [
+   "Require -126 <= ea + eb - 42 <= 127. Zero blocks use exponent 0. The reference rejects out-of-domain pairs, including ea + eb = -86 where the scale represents negative infinity.",
+   "a block whose maximum has exponent -107 gives an infinite scale (no defined result); below that the scale wraps to a tiny number and the block counts as zero",
+   "the near-zero rule needs K to be a multiple of 128; for any other K the engine leaves the weight as it is, without a message. A grid cell is padded with zero columns to whole blocks before the rule, so with cells it always applies",
+   "if K is not divisible by 4 the grid is not used and the bits depend on the number of GPUs; the engine logs a warning"
+  ],
+  "graph_rules": [
+   "linear_call"
+  ],
+  "compiled_rules": [
+   "no_float_tensor_core",
+   "no_implicit_contraction",
+   "no_ftz"
+  ],
+  "ref": "samepath_spec.ref.ops:linear",
+  "ref_note": "cells=1 for layers split by N (q/k/v, gate/up), cells=4 for layers split by K (o_proj, down_proj)",
+  "source": [
+   "srt/batch_invariant_ops/xa_bal8.py:bal8_matmul",
+   "srt/batch_invariant_ops/xa_bal8.py:_bal_slices",
+   "srt/batch_invariant_ops/xa_bal8.py:_fold",
+   "srt/batch_invariant_ops/xa_bal8.py:_bal_pre2_kernel",
+   "srt/batch_invariant_ops/xa_bal8.py:_flush_tiny",
+   "srt/layers/linear.py:RowParallelLinear.forward"
+  ]
+ },
+ {
+  "op": "lm_head",
+  "tier": "xv",
+  "title": "Output head: linear without cells; the bf16 logits are held in fp32",
+  "version": "xv-1",
+  "params": {
+   "block": 128,
+   "block_fraction_bits": 21,
+   "digit_base": 256,
+   "digit_planes": 3,
+   "products": [
+    "hh",
+    "hm",
+    "mh",
+    "hl",
+    "mm",
+    "lh",
+    "ml",
+    "lm"
+   ],
+   "scale_exponent": -42,
+   "flush_below": 5.421010862427522e-20
+  },
+  "inputs": [
+   {
+    "name": "h",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "H"
+    ]
+   },
+   {
+    "name": "w",
+    "dtype": "bf16",
+    "shape": [
+     "V",
+     "H"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "logits",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "weight blocks of 128 columns with 0 < max|w| < 2^-64 are set to zero, once, when the weight is loaded",
+    "dtype": "bf16",
+    "round": "exact"
+   },
+   {
+    "do": "per row and block b of 128 columns: e = (exponent field of max|v|) - 127, or 0 if the block is all zero; for x (ea) and w (eb)",
+    "dtype": "int32",
+    "round": "exact"
+   },
+   {
+    "do": "q = integer part of v * 2^(21 - e), |q| < 2^22",
+    "dtype": "int32",
+    "round": "trunc",
+    "note": "bf16 has 8 significant bits: values within 2^14 of the block maximum are kept exactly"
+   },
+   {
+    "do": "digits of q in base 256, balanced: u = (q + 0x808080) xor 0x808080; hi, mid, lo = int8 of u >> 16, u >> 8, u",
+    "dtype": "int8",
+    "round": "exact",
+    "note": "q = hi 2^16 + mid 2^8 + lo; |hi| <= 64, |mid| <= 128, |lo| <= 128"
+   },
+   {
+    "do": "eight int8 dot products over the block: hh, hm, mh, hl, mm, lh, ml, lm (first letter x, second w)",
+    "dtype": "int32",
+    "round": "exact",
+    "note": "the ninth, lo * lo, is not computed: this is a rule of the plan, not an approximation left to a kernel"
+   },
+   {
+    "do": "S = hh 2^32 + (hm + mh) 2^24 + (hl + mm + lh) 2^16 + (ml + lm) 2^8",
+    "dtype": "int64",
+    "round": "exact",
+    "note": "int64, or two int32 sums and one fma that rounds the same value once"
+   },
+   {
+    "do": "t = S as fp32",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "t * 2^(ea + eb - 42)",
+    "dtype": "fp32",
+    "round": "exact",
+    "note": "exact while the result is a normal number"
+   },
+   {
+    "do": "acc = acc + t, from acc = 0, blocks in increasing K",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "logits rounded to bf16",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "copied into an fp32 buffer",
+    "dtype": "fp32",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_int",
+   "group": 128,
+   "over": "K",
+   "accumulator": "int32",
+   "then": {
+    "kind": "fixed_tree",
+    "tree": "acc = ((0 + t0) + t1) + ... in increasing K",
+    "dtype": "fp32"
+   }
+  },
+  "limits": [
+   "Require -126 <= ea + eb - 42 <= 127. Zero blocks use exponent 0. The reference rejects out-of-domain pairs, including ea + eb = -86 where the scale represents negative infinity.",
+   "a block whose maximum has exponent -107 gives an infinite scale (no defined result); below that the scale wraps to a tiny number and the block counts as zero",
+   "the engine option enable_fp32_lm_head skips the rounding to bf16 and gives other bits: it is not part of this plan"
+  ],
+  "graph_rules": [
+   "lm_head_call"
+  ],
+  "compiled_rules": [
+   "no_float_tensor_core",
+   "no_implicit_contraction",
+   "no_ftz"
+  ],
+  "ref": "samepath_spec.ref.ops:lm_head",
+  "source": [
+   "srt/batch_invariant_ops/xa_bal8.py:bal8_matmul",
+   "srt/layers/logits_processor.py:LogitsProcessor._compute_lm_head",
+   "srt/layers/logits_processor.py:LogitsProcessor._copy_logits_to_buffer"
+  ]
+ },
+ {
+  "op": "linear",
+  "tier": "family",
+  "title": "Matrix product on bf16 tensor cores with a fixed chain over K",
+  "version": "family-1",
+  "params": {
+   "step_columns": 16,
+   "grid_cells": 4
+  },
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "K"
+    ]
+   },
+   {
+    "name": "w",
+    "dtype": "bf16",
+    "shape": [
+     "N",
+     "K"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "acc = dot(x, w, acc) in increasing K, from acc = 0; one tensor-core step takes 16 columns",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "products and additions inside one tensor-core step: not published, and not the same on Ampere / Ada and on Hopper / Blackwell"
+   },
+   {
+    "do": "layers that sum over K: 4 equal cells, each with its own acc from 0, each rounded",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "(c0 + c1) + (c2 + c3)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "bias, if there is one, is added",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y = result",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "hardware_chain",
+   "group": 16,
+   "order": "increasing K",
+   "over": "K",
+   "then": {
+    "kind": "fixed_tree",
+    "tree": "(c0 + c1) + (c2 + c3)",
+    "leaves": 4,
+    "leaf_dtype": "bf16",
+    "dtype": "fp32",
+    "applies_to": "layers whose K is split over GPUs"
+   }
+  },
+  "limits": [
+   "the same bits only among GPUs whose tensor cores round alike",
+   "the kernels load 64 or 128 columns at a time; the chain does not depend on that width",
+   "Per-device tile and warp settings preserve the K order. Compare schedules on each GPU."
+  ],
+  "graph_rules": [
+   "linear_call"
+  ],
+  "compiled_rules": [
+   "bf16_tensor_core_only",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "bf16 tensor cores: the vendor does not document how one step aligns and rounds its products, so there is no CPU reference",
+  "source": [
+   "srt/batch_invariant_ops/batch_invariant_ops.py:matmul_kernel_persistent",
+   "srt/batch_invariant_ops/bim_cells.py:bim_cells_kernel",
+   "srt/batch_invariant_ops/kgrid_ops.py:_tree_sum_kernel"
+  ]
+ },
+ {
+  "op": "lm_head",
+  "tier": "family",
+  "title": "Output head: the Family matrix product without cells; the bf16 logits are held in fp32",
+  "version": "family-1",
+  "params": {
+   "step_columns": 16
+  },
+  "inputs": [
+   {
+    "name": "h",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "H"
+    ]
+   },
+   {
+    "name": "w",
+    "dtype": "bf16",
+    "shape": [
+     "V",
+     "H"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "logits",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "V"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "acc = dot(h, w, acc) in increasing K, from acc = 0; one tensor-core step takes 16 columns",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "products and additions inside one tensor-core step: not published, and not the same on Ampere / Ada and on Hopper / Blackwell"
+   },
+   {
+    "do": "logits rounded to bf16",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "copied into an fp32 buffer",
+    "dtype": "fp32",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "hardware_chain",
+   "group": 16,
+   "order": "increasing K",
+   "over": "K"
+  },
+  "limits": [
+   "the same limits as the operator linear"
+  ],
+  "graph_rules": [
+   "lm_head_call"
+  ],
+  "compiled_rules": [
+   "bf16_tensor_core_only",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "bf16 tensor cores: the vendor does not document how one step aligns and rounds its products, so there is no CPU reference",
+  "source": [
+   "srt/batch_invariant_ops/batch_invariant_ops.py:matmul_kernel_persistent"
+  ]
+ },
+ {
+  "op": "embed",
+  "tier": "family",
+  "title": "Token embedding: a table row",
+  "version": "family-1",
+  "inputs": [
+   {
+    "name": "table",
+    "dtype": "bf16",
+    "shape": [
+     "V",
+     "H"
+    ]
+   },
+   {
+    "name": "ids",
+    "dtype": "int64",
+    "shape": [
+     "T"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "h",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "H"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "h = table[id]",
+    "dtype": "bf16",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [
+   "embedding_lookup"
+  ],
+  "compiled_rules": [
+   "no_tensor_core"
+  ],
+  "ref": "samepath_spec.ref.ops:embed",
+  "source": [
+   "srt/layers/vocab_parallel_embedding.py:VocabParallelEmbedding._embed_local_shard",
+   "kernels/ops/embeddings/vocab_parallel_embedding.py:_vocab_parallel_embedding_kernel"
+  ]
+ }
+]

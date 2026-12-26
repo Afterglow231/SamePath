@@ -1,0 +1,961 @@
+[
+ {
+  "op": "moe_router",
+  "tier": "xv",
+  "title": "Expert weights of Qwen models: softmax over the router logits, then the k largest",
+  "version": "xv-1",
+  "params": {
+   "log2_e": 1.4426950408889634
+  },
+  "uses": [
+   "fn_exp2",
+   "fn_div",
+   "fn_sum"
+  ],
+  "inputs": [
+   {
+    "name": "logits",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "E"
+    ]
+   },
+   {
+    "name": "k",
+    "dtype": "int64",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "weights",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "k"
+    ]
+   },
+   {
+    "name": "ids",
+    "dtype": "int32",
+    "shape": [
+     "T",
+     "k"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "m = max of the row",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "t = (logit - m) * 1.4426950408889634",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "p = exp2(t)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp2"
+    ]
+   },
+   {
+    "do": "k times: the largest p that is left; equal values: the smaller expert id",
+    "dtype": "int32",
+    "round": "exact"
+   },
+   {
+    "do": "s = p_0 + p_1 + ... in rank order",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "models without norm_topk_prob: s = fn_sum over all experts instead"
+   },
+   {
+    "do": "weight = div(p_i, s)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_div",
+     "fn_sum"
+    ]
+   }
+  ],
+  "reduction": {
+   "kind": "fixed_tree",
+   "tree": "((p_0 + p_1) + p_2) + ... in rank order",
+   "leaves": "k",
+   "dtype": "fp32"
+  },
+  "graph_rules": [
+   "moe_router"
+  ],
+  "compiled_rules": [
+   "no_approx_math",
+   "no_tensor_core"
+  ],
+  "ref": "samepath_spec.ref.ops:moe_router",
+  "source": [
+   "srt/batch_invariant_ops/xa_moe.py:_topk_softmax_kernel"
+  ]
+ },
+ {
+  "op": "moe_router_gemma4",
+  "tier": "xv",
+  "title": "Expert weights of Gemma 4: the k largest logits, softmax over those k, times a scale per expert",
+  "version": "xv-1",
+  "uses": [
+   "fn_exp",
+   "fn_sum",
+   "fn_div"
+  ],
+  "inputs": [
+   {
+    "name": "logits",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "E"
+    ]
+   },
+   {
+    "name": "k",
+    "dtype": "int64",
+    "shape": []
+   },
+   {
+    "name": "per_expert_scale",
+    "dtype": "bf16",
+    "shape": [
+     "E"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "weights",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "k"
+    ]
+   },
+   {
+    "name": "ids",
+    "dtype": "int32",
+    "shape": [
+     "T",
+     "k"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "the k largest logits, by integer comparison of their bits; equal values: the smaller expert id",
+    "dtype": "int32",
+    "round": "exact",
+    "note": "+0 is ordered before -0"
+   },
+   {
+    "do": "m = the largest; x = exp(logit - m)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp"
+    ]
+   },
+   {
+    "do": "s = sum(x) over the k",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sum"
+    ]
+   },
+   {
+    "do": "w = div(x, s)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_div"
+    ]
+   },
+   {
+    "do": "weight = w * per_expert_scale[id]",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_fixed_point",
+   "fraction_bits": 42,
+   "scale": "from the largest term",
+   "accumulator": "int64",
+   "over": "k"
+  },
+  "graph_rules": [
+   "moe_router"
+  ],
+  "compiled_rules": [
+   "no_approx_math",
+   "no_tensor_core"
+  ],
+  "ref": "samepath_spec.ref.ops:moe_router_gemma4",
+  "source": [],
+  "source_note": "Gemma 4 operator for the TPU extension."
+ },
+ {
+  "op": "moe_experts",
+  "tier": "xv",
+  "title": "Every selected expert: gate and up projection, activation, down projection in 4 cells",
+  "version": "xv-1",
+  "params": {
+   "block": 128,
+   "block_fraction_bits": 21,
+   "digit_base": 256,
+   "digit_planes": 3,
+   "products": [
+    "hh",
+    "hm",
+    "mh",
+    "hl",
+    "mm",
+    "lh",
+    "ml",
+    "lm"
+   ],
+   "scale_exponent": -42,
+   "grid_cells": 4
+  },
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "H"
+    ]
+   },
+   {
+    "name": "ids",
+    "dtype": "int32",
+    "shape": [
+     "T",
+     "k"
+    ]
+   },
+   {
+    "name": "gate_up",
+    "dtype": "bf16",
+    "shape": [
+     "E",
+     "2 I",
+     "H"
+    ]
+   },
+   {
+    "name": "down",
+    "dtype": "bf16",
+    "shape": [
+     "E",
+     "H",
+     "I"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "k",
+     4,
+     "H"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "gate_up product as in linear, without cells; for each block of 128 columns: exponents, digits, eight int8 products, exact sum",
+    "dtype": "int32",
+    "round": "exact"
+   },
+   {
+    "do": "one rounding per block, blocks added in increasing K",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "gate, up",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "h = silu_mul(gate, up), or gelu_mul with the erf form for Gemma 4",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "I is cut into 4 equal cells; every cell has its own blocks from its first column",
+    "dtype": "bf16",
+    "round": "exact"
+   },
+   {
+    "do": "down product per cell: exact sum per block",
+    "dtype": "int32",
+    "round": "exact"
+   },
+   {
+    "do": "one rounding per block, blocks added in increasing K from 0 in every cell; the cell stays in fp32",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "moe_combine multiplies by the weight before the first rounding to bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_int",
+   "group": 128,
+   "over": "K",
+   "accumulator": "int32",
+   "then": {
+    "kind": "fixed_tree",
+    "tree": "acc = ((0 + t0) + t1) + ... in increasing K",
+    "dtype": "fp32"
+   },
+   "cells": 4
+  },
+  "limits": [
+   "Require -126 <= ea + eb - 42 <= 127. Zero blocks use exponent 0. The reference rejects out-of-domain pairs, including ea + eb = -86 where the scale represents negative infinity.",
+   "a block whose maximum has exponent -107 gives an infinite scale (no defined result); below that the scale wraps to a tiny number and the block counts as zero",
+   "expert weights are used as stored: the near-zero rule of linear is not applied to them"
+  ],
+  "graph_rules": [
+   "moe_experts"
+  ],
+  "compiled_rules": [
+   "no_float_tensor_core",
+   "no_implicit_contraction"
+  ],
+  "ref": "samepath_spec.ref.ops:moe_experts",
+  "source": [
+   "srt/batch_invariant_ops/xa_moe.py:fused_experts",
+   "srt/batch_invariant_ops/xa_moe.py:grouped_matmul",
+   "srt/batch_invariant_ops/xa_moe.py:_moe_hpre2_kernel"
+  ]
+ },
+ {
+  "op": "moe_combine",
+  "tier": "xv",
+  "title": "Weighted sum of the k experts, per cell, then the tree over the cells",
+  "version": "xv-1",
+  "inputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "k",
+     4,
+     "H"
+    ]
+   },
+   {
+    "name": "w",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "k"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "out",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "H"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "per cell: acc = 0; for rank i = 0, 1, ...: t = w_i * y_i; acc = acc + t",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "multiplication and addition are rounded separately: no fma"
+   },
+   {
+    "do": "models with a routed scaling factor: acc = acc * factor",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "cell c_j",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "models with a shared expert stop here: moe_shared_gate_add takes the cells c_0 .. c_3",
+    "dtype": "bf16",
+    "round": "exact"
+   },
+   {
+    "do": "(c0 + c1) + (c2 + c3)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "out",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "fixed_tree",
+   "tree": "(w_0 y_0 + w_1 y_1) + ... in rank order",
+   "leaves": "k",
+   "dtype": "fp32",
+   "then": {
+    "kind": "fixed_tree",
+    "tree": "(c0 + c1) + (c2 + c3)",
+    "leaves": 4,
+    "leaf_dtype": "bf16",
+    "dtype": "fp32"
+   }
+  },
+  "graph_rules": [
+   "moe_combine"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction",
+   "no_ftz"
+  ],
+  "ref": "samepath_spec.ref.ops:moe_combine",
+  "source": [
+   "srt/batch_invariant_ops/xa_moe.py:_moe_combine_kernel",
+   "srt/batch_invariant_ops/kgrid_ops.py:_tree_sum_kernel"
+  ]
+ },
+ {
+  "op": "moe_shared_gate_add",
+  "tier": "xv",
+  "title": "Shared expert: gate, multiply, add to the routed output, per cell; then the tree over the cells",
+  "version": "xv-1",
+  "applies_to": "Qwen3.5, Qwen3.6 models with experts",
+  "uses": [
+   "fn_sum",
+   "fn_sigmoid"
+  ],
+  "inputs": [
+   {
+    "name": "routed",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     4,
+     "H"
+    ]
+   },
+   {
+    "name": "shared",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     4,
+     "H"
+    ]
+   },
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "H"
+    ]
+   },
+   {
+    "name": "w_gate",
+    "dtype": "bf16",
+    "shape": [
+     "H"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "out",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "H"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "p_i = x_i * w_gate_i",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "exact, unless it is subnormal"
+   },
+   {
+    "do": "g = sigmoid(sum(p))",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sum",
+     "fn_sigmoid"
+    ],
+    "note": "not rounded to bf16"
+   },
+   {
+    "do": "t = g * shared_j",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "t + routed_j",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "no fma"
+   },
+   {
+    "do": "cell c_j",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "(c0 + c1) + (c2 + c3)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "out",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_fixed_point",
+   "fraction_bits": 42,
+   "scale": "from the largest term of the row",
+   "accumulator": "int64",
+   "over": "H",
+   "then": {
+    "kind": "fixed_tree",
+    "tree": "(c0 + c1) + (c2 + c3)",
+    "leaves": 4,
+    "leaf_dtype": "bf16",
+    "dtype": "fp32"
+   }
+  },
+  "graph_rules": [
+   "moe_shared_gate"
+  ],
+  "compiled_rules": [
+   "no_approx_math",
+   "no_implicit_contraction",
+   "no_tensor_core"
+  ],
+  "ref": "samepath_spec.ref.ops:moe_shared_gate_add",
+  "source": [
+   "kernels/ops/elementwise/elementwise.py:_fused_gate_sigmoid_mul_add_kernel",
+   "srt/batch_invariant_ops/kgrid_ops.py:_tree_sum_kernel"
+  ]
+ },
+ {
+  "op": "moe_experts",
+  "tier": "family",
+  "title": "Experts on bf16 tensor cores; the down projection in 4 cells, each multiplied by the expert's weight",
+  "version": "family-1",
+  "params": {
+   "step_columns": 16,
+   "grid_cells": 4
+  },
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "H"
+    ]
+   },
+   {
+    "name": "ids",
+    "dtype": "int32",
+    "shape": [
+     "T",
+     "k"
+    ]
+   },
+   {
+    "name": "gate_up",
+    "dtype": "bf16",
+    "shape": [
+     "E",
+     "2 I",
+     "H"
+    ]
+   },
+   {
+    "name": "down",
+    "dtype": "bf16",
+    "shape": [
+     "E",
+     "H",
+     "I"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "k",
+     4,
+     "H"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "gate_up product: acc = acc + dot(gate_up, x) in increasing K, from acc = 0; one tensor-core step takes 16 columns",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "the kernel writes the addition apart from the dot; the compiler may fold it into the tensor-core step"
+   },
+   {
+    "do": "gate, up",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "h = activation(gate) * up",
+    "dtype": "bf16",
+    "round": "hardware",
+    "hw": true,
+    "note": "vendor kernel with an approximate exponential"
+   },
+   {
+    "do": "down product per cell, the same chain, from acc = 0",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "products and additions inside one tensor-core step: not published, and not the same on Ampere / Ada and on Hopper / Blackwell"
+   },
+   {
+    "do": "acc * w_i",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "cell",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "hardware_chain",
+   "group": 16,
+   "order": "increasing K inside a cell",
+   "over": "K"
+  },
+  "graph_rules": [
+   "moe_experts"
+  ],
+  "compiled_rules": [
+   "bf16_tensor_core_only",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "bf16 tensor cores: the vendor does not document how one step aligns and rounds its products, so there is no CPU reference",
+  "source": [
+   "kernels/ops/moe/fused_moe_triton_kernels.py:fused_moe_kernel",
+   "srt/layers/moe/moe_runner/triton_utils/fused_moe.py:_fused_moe_kernel_sequence"
+  ]
+ },
+ {
+  "op": "moe_shared_gate_add",
+  "tier": "family",
+  "title": "Shared expert: gate, multiply, add, per cell, then the tree over the cells",
+  "version": "family-1",
+  "inputs": [
+   {
+    "name": "routed",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     4,
+     "H"
+    ]
+   },
+   {
+    "name": "shared",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     4,
+     "H"
+    ]
+   },
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "H"
+    ]
+   },
+   {
+    "name": "w_gate",
+    "dtype": "bf16",
+    "shape": [
+     "H"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "out",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "H"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "g = sigmoid(sum(x_i * w_gate_i))",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "the sum follows the tree of the compiler; the sigmoid uses the hardware exponential"
+   },
+   {
+    "do": "g * shared_j + routed_j",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "the launch does not forbid contraction: the compiler decides between fma and two roundings"
+   },
+   {
+    "do": "cell j",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "(c0 + c1) + (c2 + c3)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "out",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "compiler_tree",
+   "order": "one block over the whole row; the tree follows from the launch configuration",
+   "over": "H",
+   "then": {
+    "kind": "fixed_tree",
+    "tree": "(c0 + c1) + (c2 + c3)",
+    "leaves": 4,
+    "leaf_dtype": "bf16",
+    "dtype": "fp32"
+   }
+  },
+  "graph_rules": [
+   "moe_shared_gate"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "compiler tree and hardware exponential",
+  "source": [
+   "kernels/ops/elementwise/elementwise.py:_fused_gate_sigmoid_mul_add_kernel",
+   "srt/batch_invariant_ops/kgrid_ops.py:_tree_sum_kernel"
+  ]
+ },
+ {
+  "op": "moe_router",
+  "tier": "family",
+  "title": "Expert weights: softmax over the router logits, then the k largest, in one kernel",
+  "version": "family-1",
+  "inputs": [
+   {
+    "name": "logits",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "E"
+    ]
+   },
+   {
+    "name": "k",
+    "dtype": "int64",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "weights",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "k"
+    ]
+   },
+   {
+    "name": "ids",
+    "dtype": "int32",
+    "shape": [
+     "T",
+     "k"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "m = max of the row",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "e = exp(logit - m)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "hardware exponential"
+   },
+   {
+    "do": "p = e / sum(e), the sum over all experts",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "the tree of the sum follows from the launch configuration"
+   },
+   {
+    "do": "k times: the largest logit that is left; equal values: the smaller expert id",
+    "dtype": "int32",
+    "round": "exact"
+   },
+   {
+    "do": "s = sum of the k selected p",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "a tree that the compiler builds"
+   },
+   {
+    "do": "weight = p_i / s",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "fp32 division as the compiler lowers it"
+   }
+  ],
+  "reduction": {
+   "kind": "compiler_tree",
+   "order": "one block over the experts, then one over the k selected; the trees follow from the launch configuration",
+   "over": "E, then k"
+  },
+  "graph_rules": [
+   "moe_router"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "hardware exponential and compiler trees",
+  "source": [
+   "kernels/ops/moe/moe_fused_gate.py:_router_triton_kernel",
+   "srt/layers/moe/topk.py:fused_topk"
+  ]
+ },
+ {
+  "op": "moe_combine",
+  "tier": "family",
+  "title": "Sum of the k weighted expert outputs, per cell",
+  "version": "family-1",
+  "inputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "k",
+     4,
+     "H"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "c",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     4,
+     "H"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "per cell: acc = 0; for rank i = 0, 1, ...: acc = acc + y_i; moe_experts has multiplied y_i by the weight",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "models with a routed scaling factor: acc = acc * factor",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "cell c_j",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "moe_shared_gate_add takes the cells c_0 .. c_3",
+    "dtype": "bf16",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "fixed_tree",
+   "tree": "((0 + y_0) + y_1) + ... in rank order",
+   "leaves": "k",
+   "dtype": "fp32"
+  },
+  "graph_rules": [
+   "moe_combine"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": "samepath_spec.ref.ops:moe_combine",
+  "ref_note": "with w = 1 and keep_cells=True the reference of the xv tier performs these operations; the products by the weight belong to moe_experts",
+  "source": [
+   "kernels/aot/csrc/moe/moe_sum_reduce.cu:moe_sum_reduce_kernel_warp_token_topk",
+   "srt/layers/moe/moe_runner/triton_utils/fused_moe.py:_fused_moe_kernel_sequence"
+  ]
+ }
+]

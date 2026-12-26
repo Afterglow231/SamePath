@@ -1,0 +1,47 @@
+{
+ "format": "samepath-launch-log/2",
+ "arch": "sm100",
+ "versions": {},
+ "env": {
+  "SGLANG_DET_PRESET": "family"
+ },
+ "engine_pdl": false,
+ "installed_after": [],
+ "unseen_packages": [],
+ "files": {},
+ "graphs": {
+  "replays": 0,
+  "replays_of_unrecorded_graphs": 0
+ },
+ "note": "synthetic recorder fixture",
+ "exact_ops": {},
+ "other_libraries": [],
+ "kernels": [
+  {
+   "name": "_gemma_norm_kernel",
+   "qualname": "_gemma_norm_kernel",
+   "file": "srt/batch_invariant_ops/det_gemma_norm.py",
+   "lang": "triton",
+   "attrs": {
+    "pdl": false,
+    "is_debug": false,
+    "fp_fusion": false
+   },
+   "flags": {},
+   "hash": null,
+   "phase": "serve",
+   "captured": false,
+   "model": null,
+   "count": 1,
+   "torch_ops_logged": true,
+   "site": {
+    "file": "srt/batch_invariant_ops/det_gemma_norm.py",
+    "line": 120,
+    "func": "_launch",
+    "call": "_gemma_norm_kernel"
+   }
+  }
+ ],
+ "torch_ops": [],
+ "collectives": []
+}

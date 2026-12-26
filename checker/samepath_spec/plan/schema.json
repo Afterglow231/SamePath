@@ -1,0 +1,88 @@
+{
+  "title": "Numerics plan: one file of ops.d is a list of entries, one entry per operator and tier",
+  "type": "array",
+  "minItems": 1,
+  "items": {"$ref": "#/$defs/entry"},
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "version": {"type": "string", "pattern": "^(xv|family)-[1-9][0-9]*$"},
+    "dtype": {"enum": ["bf16", "fp32", "fp64", "int8", "int32", "int64", "uint32", "uint64", "bool"]},
+    "names": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}},
+    "tensors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "dtype", "shape"],
+        "properties": {
+          "name": {"$ref": "#/$defs/text"},
+          "dtype": {"$ref": "#/$defs/dtype"},
+          "shape": {"type": "array", "items": {"type": ["string", "integer"]}}
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["do", "dtype", "round"],
+      "properties": {
+        "do": {"$ref": "#/$defs/text"},
+        "dtype": {"$ref": "#/$defs/dtype"},
+        "round": {"enum": ["exact", "rn_fp32", "rn_fp64", "rn_bf16", "trunc", "host_libm", "gpu_libm", "hardware"]},
+        "fn": {"$ref": "#/$defs/names"},
+        "hw": {"type": "boolean"},
+        "note": {"$ref": "#/$defs/text"}
+      }
+    },
+    "reduction": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {"enum": ["exact_int", "exact_fixed_point", "fma_chain", "fixed_tree", "compiler_tree", "hardware_chain", "none"]},
+        "group": {"type": "integer"},
+        "fraction_bits": {"type": "integer"},
+        "order": {"$ref": "#/$defs/text"},
+        "tree": {"$ref": "#/$defs/text"},
+        "then": {"$ref": "#/$defs/reduction"}
+      }
+    },
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "change"],
+      "properties": {
+        "version": {"$ref": "#/$defs/version"},
+        "change": {"$ref": "#/$defs/text"}
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "tier", "version", "inputs", "outputs", "steps", "reduction", "graph_rules", "compiled_rules", "ref", "source"],
+      "properties": {
+        "op": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "kind": {"enum": ["operator", "function"]},
+        "tier": {"enum": ["xv", "family"]},
+        "title": {"$ref": "#/$defs/text"},
+        "version": {"$ref": "#/$defs/version"},
+        "history": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/change"}},
+        "applies_to": {"$ref": "#/$defs/text"},
+        "params": {"type": "object"},
+        "uses": {"$ref": "#/$defs/names"},
+        "inputs": {"$ref": "#/$defs/tensors"},
+        "outputs": {"$ref": "#/$defs/tensors"},
+        "steps": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/step"}},
+        "reduction": {"$ref": "#/$defs/reduction"},
+        "limits": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+        "graph_rules": {"$ref": "#/$defs/names"},
+        "compiled_rules": {"$ref": "#/$defs/names"},
+        "ref": {"type": ["string", "null"], "pattern": "^[a-z_][a-z0-9_.]*:[a-z_][a-z0-9_]*$"},
+        "ref_args": {"type": "object"},
+        "ref_note": {"$ref": "#/$defs/text"},
+        "source_note": {"$ref": "#/$defs/text"},
+        "source": {"type": "array", "items": {"type": "string", "pattern": "^[\\w./-]+\\.(py|hip|cuh?|h|cpp):[A-Za-z_][\\w.]*$"}}
+      }
+    }
+  }
+}

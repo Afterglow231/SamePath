@@ -1,0 +1,68 @@
+{
+ "format": "samepath-launch-log/2",
+ "arch": "sm90",
+ "versions": {},
+ "env": {
+  "SGLANG_DET_PRESET": "xv"
+ },
+ "engine_pdl": false,
+ "installed_after": [],
+ "unseen_packages": [],
+ "files": {},
+ "graphs": {
+  "replays": 0,
+  "replays_of_unrecorded_graphs": 0
+ },
+ "note": "synthetic recorder fixture",
+ "exact_ops": {},
+ "other_libraries": [],
+ "kernels": [
+  {
+   "name": "_tree_sum_kernel",
+   "qualname": "_tree_sum_kernel",
+   "file": "srt/batch_invariant_ops/kgrid_ops.py",
+   "lang": "triton",
+   "attrs": {
+    "pdl": false,
+    "is_debug": false,
+    "fp_fusion": false
+   },
+   "flags": {},
+   "hash": null,
+   "phase": "serve",
+   "captured": false,
+   "model": null,
+   "count": 1,
+   "torch_ops_logged": true,
+   "site": {
+    "file": "srt/batch_invariant_ops/kgrid_ops.py",
+    "line": 13,
+    "func": "tree_all_reduce",
+    "call": "_tree_sum_kernel"
+   }
+  }
+ ],
+ "torch_ops": [],
+ "collectives": [
+  {
+   "op": "c10d.allreduce_.default",
+   "reduce_op": "SUM",
+   "dtypes": [
+    "torch.bfloat16"
+   ],
+   "elements": [
+    4096
+   ],
+   "phase": "serve",
+   "captured": false,
+   "model": null,
+   "count": 1,
+   "site": {
+    "file": "srt/distributed/parallel_state.py",
+    "line": 19,
+    "func": "GroupCoordinator.all_reduce",
+    "call": "torch.distributed.all_reduce"
+   }
+  }
+ ]
+}

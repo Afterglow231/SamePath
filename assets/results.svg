@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 344" width="1200" height="344">
+  <title>SamePath — Base v1 throughput vs. default SGLang and bit-exact hardware parity</title>
+
+  <!-- Single clean open canvas (zero inner card borders, zero boastful counters) -->
+  <rect x="1" y="1" width="1198" height="342" rx="16" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.5"/>
+
+  <!-- Subtle center vertical divider -->
+  <line x1="612" y1="34" x2="612" y2="310" stroke="#E5E7EB" stroke-width="1"/>
+
+  <g font-family="DejaVu Sans, Liberation Sans, Helvetica, Arial, sans-serif">
+    <!-- ==================== LEFT: Base v1 Throughput vs. Default SGLang ==================== -->
+    <text x="44" y="48" font-size="11" font-weight="bold" fill="#6E7781" letter-spacing="0.8">BASE V1 · THROUGHPUT VS. DEFAULT</text>
+
+    <!-- Aligned subheader row -->
+    <circle cx="183" cy="80" r="4.5" fill="#2563EB"/>
+    <text x="193" y="84" font-size="11.5" font-weight="bold" fill="#24292F">Family</text>
+    <circle cx="264" cy="80" r="4.5" fill="#7C3AED"/>
+    <text x="274" y="84" font-size="11.5" font-weight="bold" fill="#24292F">XV</text>
+    <text x="576" y="84" text-anchor="end" font-size="11" font-weight="bold" fill="#8B949E">TOK/S</text>
+
+    <!-- Chart axis: 0% at x=178, 100% at x=458 (2.8px per %) -->
+    <line x1="178" y1="98" x2="178" y2="286" stroke="#D0D7DE" stroke-width="1.2"/>
+    <line x1="318" y1="98" x2="318" y2="286" stroke="#F1F5F9" stroke-width="1"/>
+    <line x1="458" y1="98" x2="458" y2="286" stroke="#6E7781" stroke-width="1.4" stroke-dasharray="4,4"/>
+
+    <!-- Row 1: H100 · 8B · c64 -->
+    <text x="44" y="130" font-size="13.5" font-weight="bold" fill="#0F172A">H100 · 8B · c64</text>
+    <rect x="178" y="108" width="224.6" height="13" rx="4" fill="#2563EB"/>
+    <text x="410" y="119" font-size="12" font-weight="bold" fill="#1D4ED8">80%</text>
+    <text x="576" y="119" text-anchor="end" font-family="DejaVu Sans Mono, Liberation Mono, Consolas, monospace" font-size="12" fill="#24292F">5,565</text>
+
+    <rect x="178" y="128" width="96.3" height="13" rx="4" fill="#7C3AED"/>
+    <text x="282" y="139" font-size="12" font-weight="bold" fill="#6D28D9">34%</text>
+    <text x="576" y="139" text-anchor="end" font-family="DejaVu Sans Mono, Liberation Mono, Consolas, monospace" font-size="12" fill="#57606A">2,386</text>
+
+    <!-- Row 2: H100 · 8B · c8 -->
+    <text x="44" y="194" font-size="13.5" font-weight="bold" fill="#0F172A">H100 · 8B · c8</text>
+    <rect x="178" y="172" width="204.1" height="13" rx="4" fill="#2563EB"/>
+    <text x="390" y="183" font-size="12" font-weight="bold" fill="#1D4ED8">73%</text>
+    <text x="576" y="183" text-anchor="end" font-family="DejaVu Sans Mono, Liberation Mono, Consolas, monospace" font-size="12" fill="#24292F">907</text>
+
+    <rect x="178" y="192" width="144.5" height="13" rx="4" fill="#7C3AED"/>
+    <text x="330" y="203" font-size="12" font-weight="bold" fill="#6D28D9">52%</text>
+    <text x="576" y="203" text-anchor="end" font-family="DejaVu Sans Mono, Liberation Mono, Consolas, monospace" font-size="12" fill="#57606A">642</text>
+
+    <!-- Row 3: B200 · 4B · c64 -->
+    <text x="44" y="258" font-size="13.5" font-weight="bold" fill="#0F172A">B200 · 4B · c64</text>
+    <rect x="178" y="236" width="180.3" height="13" rx="4" fill="#2563EB"/>
+    <text x="366" y="247" font-size="12" font-weight="bold" fill="#1D4ED8">64%</text>
+    <text x="576" y="247" text-anchor="end" font-family="DejaVu Sans Mono, Liberation Mono, Consolas, monospace" font-size="12" fill="#24292F">5,483</text>
+
+    <rect x="178" y="256" width="154.3" height="13" rx="4" fill="#7C3AED"/>
+    <text x="340" y="267" font-size="12" font-weight="bold" fill="#6D28D9">55%</text>
+    <text x="576" y="267" text-anchor="end" font-family="DejaVu Sans Mono, Liberation Mono, Consolas, monospace" font-size="12" fill="#57606A">4,694</text>
+
+    <!-- Bottom axis labels -->
+    <text x="178" y="308" text-anchor="middle" font-size="11.5" fill="#8B949E">0%</text>
+    <text x="318" y="308" text-anchor="middle" font-size="11.5" fill="#8B949E">50%</text>
+    <text x="458" y="308" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#24292F">100% Default</text>
+
+    <!-- ==================== RIGHT: Bit-Exact Hardware Parity Matrix ==================== -->
+    <text x="652" y="48" font-size="11" font-weight="bold" fill="#6E7781" letter-spacing="0.8">BIT-EXACT HARDWARE PARITY</text>
+
+    <!-- Minimal column headers (aligned y=84 with left legend) -->
+    <text x="652" y="84" font-size="11" font-weight="bold" fill="#8B949E">PLATFORM</text>
+    <text x="1032" y="84" text-anchor="middle" font-size="11" font-weight="bold" fill="#8B949E">FAMILY</text>
+    <text x="1116" y="84" text-anchor="middle" font-size="11" font-weight="bold" fill="#8B949E">XV</text>
+    <line x1="652" y1="96" x2="1156" y2="96" stroke="#D0D7DE" stroke-width="1"/>
+
+    <!-- Row 1 -->
+    <text x="652" y="130" font-size="13.5" font-weight="bold" fill="#0F172A">NVIDIA H100 · H200 · B200 · PRO 6000</text>
+    <circle cx="1032" cy="125" r="6" fill="#2563EB"/>
+    <circle cx="1116" cy="125" r="6" fill="#7C3AED"/>
+    <line x1="652" y1="146" x2="1156" y2="146" stroke="#EEF2F6" stroke-width="1"/>
+
+    <!-- Row 2 -->
+    <text x="652" y="176" font-size="13.5" font-weight="bold" fill="#0F172A">NVIDIA A100 · L40S</text>
+    <line x1="1026" y1="171" x2="1038" y2="171" stroke="#CBD5E1" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="1116" cy="171" r="6" fill="#7C3AED"/>
+    <line x1="652" y1="192" x2="1156" y2="192" stroke="#EEF2F6" stroke-width="1"/>
+
+    <!-- Row 3 -->
+    <text x="652" y="222" font-size="13.5" font-weight="bold" fill="#0F172A">AMD MI300X · MI325X</text>
+    <line x1="1026" y1="217" x2="1038" y2="217" stroke="#CBD5E1" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="1116" cy="217" r="6" fill="#7C3AED"/>
+    <line x1="652" y1="238" x2="1156" y2="238" stroke="#EEF2F6" stroke-width="1"/>
+
+    <!-- Row 4 -->
+    <text x="652" y="268" font-size="13.5" font-weight="bold" fill="#0F172A">Google Cloud TPU v6e</text>
+    <text x="842" y="268" font-size="12" fill="#059669">extension</text>
+    <line x1="1026" y1="263" x2="1038" y2="263" stroke="#CBD5E1" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="1116" cy="263" r="6" fill="#059669"/>
+    <line x1="652" y1="286" x2="1156" y2="286" stroke="#D0D7DE" stroke-width="1"/>
+
+    <!-- Quiet single-line capability footer aligned with left bottom axis (y=308) -->
+    <text x="652" y="308" font-size="12" fill="#6E7781">Dense · MoE · Hybrid GDN</text>
+    <text x="1156" y="308" text-anchor="end" font-size="12" font-weight="bold" fill="#059669">TP 1/2/4 · Speculative · 0-bit drift</text>
+  </g>
+</svg>

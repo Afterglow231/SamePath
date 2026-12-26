@@ -1,0 +1,859 @@
+{
+ "about": "Paired regression fixtures for numerical, compiler and synchronization checks. The matrix reports measured detections and marks cases outside scope or without fixtures.",
+ "kinds": {
+  "real": "output of a real machine or compiler",
+  "rebuilt": "made again on a CPU by the real compiler",
+  "excerpt": "the engine's code reduced to the call at fault",
+  "model": "computed in numpy with the arithmetic or the mechanism of the fault",
+  "synthetic": "synthetic launch log in recorder format"
+ },
+ "faults": [
+  {
+   "id": 1,
+   "name": "01_tf32_lowering",
+   "class": "compiler",
+   "what": "TF32 lowering changes the first response position on sm100.",
+   "cause": "For sm_100 Triton lowers an fp32 dot of converted bf16 operands to TF32 tensor-core instructions, although the source asks for `ieee` precision. For sm_90 it writes the fused multiply-adds that the plan wants.",
+   "note": "The operator sample is a model of the TF32 unit; the fixture uses a modeled rounding rule.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "outside scope",
+    "binary": "catches",
+    "bits_op": "catches",
+    "bits_module": "no fixture",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "outside scope"
+   },
+   "why": {
+    "graph": "the model graph is right; the mistake is in the engine",
+    "source": "the source is right; the compiler made the mistake",
+    "bits_module": "no layer trace is stored",
+    "fp32_distance": "no fp32 reference for this run",
+    "runtime": "launches are as registered; the log holds no values"
+   },
+   "samples": {
+    "binary": {
+     "good": "good_sm90.ptx",
+     "bad": "bad_sm100.ptx",
+     "kind": "rebuilt",
+     "rule": "no_float_tensor_core",
+     "command": "python -m samepath_spec.check.binary faults/01_tf32_lowering/bad_sm100.ptx --no-registry --tier xv"
+    },
+    "bits_op": {
+     "good": "op_good.npz",
+     "bad": "op_bad.npz",
+     "kind": "model",
+     "rule": "op-bits",
+     "command": "python -m samepath_spec.check.bits op faults/01_tf32_lowering/op_bad.npz"
+    },
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "tokens",
+     "command": "python -m samepath_spec.check.bits response faults/01_tf32_lowering/response_ref.npz faults/01_tf32_lowering/response_bad.npz"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "name": "02_dot_add_fusion",
+   "class": "compiler",
+   "what": "The paired builds differ in dot-add fusion.",
+   "cause": "The repair hides the dot from the fusion of `acc + dot` as well. The chain of fused multiply-adds starts from 0 and `acc` is added at the end: one more rounding.",
+   "note": "Every instruction of the bad build is allowed, so the build alone passes. `binary --pair` compares the builds of two GPUs and finds it (128 fma + 0 add against 128 fma + 8 add).",
+   "checks": {
+    "graph": "outside scope",
+    "source": "outside scope",
+    "binary": "catches",
+    "bits_op": "catches",
+    "bits_module": "catches",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "outside scope"
+   },
+   "why": {
+    "graph": "the model graph is right; the mistake is in the engine",
+    "source": "the source is right; the compiler made the mistake",
+    "fp32_distance": "no fp32 reference for this run",
+    "runtime": "launches are as registered; the log holds no values"
+   },
+   "samples": {
+    "binary": {
+     "good": "good_sm90.ptx",
+     "bad": "bad_sm100.ptx",
+     "kind": "rebuilt",
+     "rule": "same_arithmetic_on_every_gpu",
+     "command": "python -m samepath_spec.check.binary --pair faults/02_dot_add_fusion/good_sm90.ptx faults/02_dot_add_fusion/bad_sm100.ptx --no-registry --tier xv"
+    },
+    "bits_op": {
+     "good": "op_good.npz",
+     "bad": "op_bad.npz",
+     "kind": "model",
+     "rule": "op-bits",
+     "command": "python -m samepath_spec.check.bits op faults/02_dot_add_fusion/op_bad.npz"
+    },
+    "bits_module": {
+     "good": "trace_ref.npz",
+     "bad": "trace_bad.npz",
+     "kind": "real",
+     "rule": "trace-bits",
+     "command": "python -m samepath_spec.check.bits trace faults/02_dot_add_fusion/trace_ref.npz faults/02_dot_add_fusion/trace_bad.npz"
+    },
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "tokens",
+     "command": "python -m samepath_spec.check.bits response faults/02_dot_add_fusion/response_ref.npz faults/02_dot_add_fusion/response_bad.npz"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "name": "03_sum_order_4gpu",
+   "class": "distributed",
+   "what": "The four-rank fixture exercises a different reduction tree.",
+   "cause": "The preset does not switch on the all-reduce with a fixed order, so the communication library adds the four parts in ring order. With two parts the order does not matter.",
+   "note": "The code of both samples is the same; only the preset differs. The switch is a requirement of the registry on every run with more than one GPU: the check wants it in the preset, in --env, or --gpus 1.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "catches",
+    "binary": "outside scope",
+    "bits_op": "catches",
+    "bits_module": "no fixture",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "catches"
+   },
+   "why": {
+    "graph": "the exported graph is that of one GPU",
+    "binary": "NCCL is not among the engine's compiled kernels",
+    "bits_module": "no trace of a run on four GPUs",
+    "fp32_distance": "no fp32 reference for this run"
+   },
+   "samples": {
+    "source": {
+     "good": "engine_good",
+     "bad": "engine_bad",
+     "kind": "excerpt",
+     "rule": "requires",
+     "command": "python -m samepath_spec.check.source faults/03_sum_order_4gpu/engine_bad --registry faults/03_sum_order_4gpu/registry.json --tier xv"
+    },
+    "bits_op": {
+     "good": "op_good.npz",
+     "bad": "op_bad.npz",
+     "kind": "model",
+     "rule": "op-bits",
+     "command": "python -m samepath_spec.check.bits op faults/03_sum_order_4gpu/op_bad.npz"
+    },
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "tokens",
+     "command": "python -m samepath_spec.check.bits response faults/03_sum_order_4gpu/response_ref.npz faults/03_sum_order_4gpu/response_bad.npz"
+    },
+    "runtime": {
+     "good": "launch_log_good.json",
+     "bad": "launch_log_bad.json",
+     "kind": "synthetic",
+     "rule": "float_collective",
+     "command": "python -m samepath_spec.check.runtime faults/03_sum_order_4gpu/launch_log_bad.json --registry faults/03_sum_order_4gpu/registry.json --tier xv"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "name": "04_spec_logprob_softmax",
+   "class": "kernel",
+   "what": "Speculation preserves token IDs and changes rounding in the log-probability fixture.",
+   "cause": "The speculative path computes log-probabilities with torch.log_softmax; the plain path uses the plan's log-softmax.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "catches",
+    "binary": "outside scope",
+    "bits_op": "catches",
+    "bits_module": "no fixture",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "catches"
+   },
+   "why": {
+    "graph": "logprobs are computed outside the model",
+    "binary": "torch's own kernels are not in the Triton cache",
+    "bits_module": "a module trace does not hold the logprobs",
+    "fp32_distance": "the largest difference is 6e-6, far below any useful limit"
+   },
+   "samples": {
+    "source": {
+     "good": "engine_good",
+     "bad": "engine_bad",
+     "kind": "excerpt",
+     "rule": "unregistered",
+     "command": "python -m samepath_spec.check.source faults/04_spec_logprob_softmax/engine_bad --registry faults/04_spec_logprob_softmax/registry.json --tier xv",
+     "real_engine": "tests/test_engine_faults.py"
+    },
+    "bits_op": {
+     "good": "op_good.npz",
+     "bad": "op_bad.npz",
+     "kind": "model",
+     "rule": "op-bits",
+     "command": "python -m samepath_spec.check.bits op faults/04_spec_logprob_softmax/op_bad.npz"
+    },
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "logprob-bits",
+     "command": "python -m samepath_spec.check.bits response faults/04_spec_logprob_softmax/response_ref.npz faults/04_spec_logprob_softmax/response_bad.npz"
+    },
+    "runtime": {
+     "good": "launch_log_good.json",
+     "bad": "launch_log_bad.json",
+     "kind": "synthetic",
+     "rule": "ran_against_registry",
+     "command": "python -m samepath_spec.check.runtime faults/04_spec_logprob_softmax/launch_log_bad.json --tier xv"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "name": "05_greedy_logprob_softmax",
+   "class": "kernel",
+   "what": "The greedy pair isolates log-probability rounding during verification.",
+   "cause": "The greedy branch of the sampler uses torch.log_softmax; the speculative path uses the plan's log-softmax.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "catches",
+    "binary": "outside scope",
+    "bits_op": "catches",
+    "bits_module": "no fixture",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "catches"
+   },
+   "why": {
+    "graph": "logprobs are computed outside the model",
+    "binary": "torch's own kernels are not in the Triton cache",
+    "bits_module": "a module trace does not hold the logprobs",
+    "fp32_distance": "the largest difference is 4e-6, far below any useful limit"
+   },
+   "samples": {
+    "source": {
+     "good": "engine_good",
+     "bad": "engine_bad",
+     "kind": "excerpt",
+     "rule": "unregistered",
+     "command": "python -m samepath_spec.check.source faults/05_greedy_logprob_softmax/engine_bad --registry faults/05_greedy_logprob_softmax/registry.json --tier xv",
+     "real_engine": "tests/test_engine_faults.py"
+    },
+    "bits_op": {
+     "good": "op_good.npz",
+     "bad": "op_bad.npz",
+     "kind": "model",
+     "rule": "op-bits",
+     "command": "python -m samepath_spec.check.bits op faults/05_greedy_logprob_softmax/op_bad.npz"
+    },
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "logprob-bits",
+     "command": "python -m samepath_spec.check.bits response faults/05_greedy_logprob_softmax/response_ref.npz faults/05_greedy_logprob_softmax/response_bad.npz"
+    },
+    "runtime": {
+     "good": "launch_log_good.json",
+     "bad": "launch_log_bad.json",
+     "kind": "synthetic",
+     "rule": "ran_against_registry",
+     "command": "python -m samepath_spec.check.runtime faults/05_greedy_logprob_softmax/launch_log_bad.json --tier xv"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "name": "06_xla_refactored_division",
+   "class": "compiler",
+   "what": "XLA temperature scaling changes log-probability bits at temperature 0.6.",
+   "cause": "The division by the temperature is written as x * r1 + x * r2, which rounds like a division. XLA turned it into x * (r1 + r2), which does not.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "outside scope",
+    "binary": "catches",
+    "bits_op": "catches",
+    "bits_module": "no fixture",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "outside scope"
+   },
+   "why": {
+    "graph": "the division is outside the model",
+    "source": "the source is right; the compiler made the mistake",
+    "bits_module": "a module trace does not hold the logprobs",
+    "fp32_distance": "the largest difference is 8e-6, far below any useful limit",
+    "runtime": "the launch log knows CUDA and HIP only"
+   },
+   "samples": {
+    "binary": {
+     "good": "good_after.hlo",
+     "bad": "bad_after.hlo",
+     "kind": "rebuilt",
+     "rule": "no_float_rewrite",
+     "command": "python -m samepath_spec.check.binary faults/06_xla_refactored_division/bad_after.hlo --no-registry --tier xv"
+    },
+    "bits_op": {
+     "good": "op_good.npz",
+     "bad": "op_bad.npz",
+     "kind": "model",
+     "rule": "op-bits",
+     "command": "python -m samepath_spec.check.bits op faults/06_xla_refactored_division/op_bad.npz"
+    },
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "logprob-bits",
+     "command": "python -m samepath_spec.check.bits response faults/06_xla_refactored_division/response_ref.npz faults/06_xla_refactored_division/response_bad.npz"
+    }
+   }
+  },
+  {
+   "id": 7,
+   "name": "07_slot_freed_early",
+   "class": "race",
+   "what": "Repeated requests exercise early slot reuse.",
+   "cause": "A kernel copies weights into a slot of shared memory, reads them with asynchronous loads and marks the slot as free without waiting for the loads. The next weights can overwrite the slot too early.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "outside scope",
+    "binary": "outside scope",
+    "bits_op": "no fixture",
+    "bits_module": "no fixture",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "outside scope"
+   },
+   "why": {
+    "graph": "the model graph is right; the mistake is in the engine",
+    "source": "the scan does not follow the inside of a CUDA kernel",
+    "binary": "the check reads the kinds of instructions, not the order of memory accesses",
+    "bits_op": "the kernel is right when it runs alone",
+    "bits_module": "a trace changes the timing",
+    "fp32_distance": "too rare for a mean over many tokens",
+    "runtime": "launches are as registered; the log holds no values"
+   },
+   "samples": {
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "logprob-bits",
+     "command": "python -m samepath_spec.check.bits response faults/07_slot_freed_early/response_ref.npz faults/07_slot_freed_early/response_bad.npz"
+    }
+   }
+  },
+  {
+   "id": 8,
+   "name": "08_early_launch",
+   "class": "race",
+   "what": "Repeated calls exercise overlap between dependent launches.",
+   "cause": "A switch launches kernels with programmatic dependent launch (PDL): a kernel may start before the one in front of it has finished writing.",
+   "note": "A static check sees that PDL is on and that a kernel releases the next one before its writes, not that a race happens.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "catches",
+    "binary": "catches",
+    "bits_op": "outside scope",
+    "bits_module": "no fixture",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "catches"
+   },
+   "why": {
+    "graph": "the model graph is right; the mistake is in the engine",
+    "bits_op": "the kernel is right when it runs alone; the test starts one kernel at a time",
+    "bits_module": "a trace changes the timing",
+    "fp32_distance": "too rare for a mean over many tokens"
+   },
+   "samples": {
+    "source": {
+     "good": "engine_good",
+     "bad": "engine_bad",
+     "kind": "excerpt",
+     "rule": "pdl",
+     "command": "python -m samepath_spec.check.source faults/08_early_launch/engine_bad --registry faults/08_early_launch/registry.json --tier family",
+     "real_engine": "tests/test_engine_faults.py"
+    },
+    "binary": {
+     "good": "good_sm90.ptx",
+     "bad": "bad_sm90.ptx",
+     "kind": "rebuilt",
+     "rule": "no_early_release",
+     "command": "python -m samepath_spec.check.binary faults/08_early_launch/bad_sm90.ptx --no-registry --tier family"
+    },
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "logprob-bits",
+     "command": "python -m samepath_spec.check.bits response faults/08_early_launch/response_ref.npz faults/08_early_launch/response_bad.npz"
+    },
+    "runtime": {
+     "good": "launch_log_good.json",
+     "bad": "launch_log_bad.json",
+     "kind": "synthetic",
+     "rule": "pdl_on",
+     "command": "python -m samepath_spec.check.runtime faults/08_early_launch/launch_log_bad.json --registry faults/08_early_launch/registry.json --tier family"
+    }
+   }
+  },
+  {
+   "id": 9,
+   "name": "09_early_launch_by_default",
+   "class": "race",
+   "what": "A library default enables early launch.",
+   "cause": "Kernels of the serving engine switch PDL on by themselves on sm_90 and newer.",
+   "note": "A static check sees that PDL is on and that a kernel releases the next one before its writes, not that a race happens.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "catches",
+    "binary": "catches",
+    "bits_op": "outside scope",
+    "bits_module": "no fixture",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "catches"
+   },
+   "why": {
+    "graph": "the model graph is right; the mistake is in the engine",
+    "bits_op": "the kernel is right when it runs alone; the test starts one kernel at a time",
+    "bits_module": "a trace changes the timing",
+    "fp32_distance": "too rare for a mean over many tokens"
+   },
+   "samples": {
+    "source": {
+     "good": "engine_good",
+     "bad": "engine_bad",
+     "kind": "excerpt",
+     "rule": "pdl",
+     "command": "python -m samepath_spec.check.source faults/09_early_launch_by_default/engine_bad --registry faults/09_early_launch_by_default/registry.json --tier family",
+     "real_engine": "tests/test_engine_faults.py"
+    },
+    "binary": {
+     "good": "good_sm90.ptx",
+     "bad": "bad_sm90.ptx",
+     "kind": "rebuilt",
+     "rule": "no_early_release",
+     "command": "python -m samepath_spec.check.binary faults/09_early_launch_by_default/bad_sm90.ptx --no-registry --tier family"
+    },
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "logprob-bits",
+     "command": "python -m samepath_spec.check.bits response faults/09_early_launch_by_default/response_ref.npz faults/09_early_launch_by_default/response_bad.npz"
+    },
+    "runtime": {
+     "good": "launch_log_good.json",
+     "bad": "launch_log_bad.json",
+     "kind": "synthetic",
+     "rule": "pdl_on",
+     "command": "python -m samepath_spec.check.runtime faults/09_early_launch_by_default/launch_log_bad.json --registry faults/09_early_launch_by_default/registry.json --tier family"
+    }
+   }
+  },
+  {
+   "id": 10,
+   "name": "10_allreduce_fence",
+   "class": "race",
+   "what": "The two-rank case tests visibility of writes before the ready flag.",
+   "cause": "In the all-reduce kernel only the threads that set the ready flags execute the system fence. A write of another thread can reach the other GPU after the flag.",
+   "note": "Repeated multi-rank response comparisons exercise memory visibility.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "outside scope",
+    "binary": "outside scope",
+    "bits_op": "no fixture",
+    "bits_module": "no fixture",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "outside scope"
+   },
+   "why": {
+    "graph": "the model graph is right; the mistake is in the engine",
+    "source": "the scan does not follow the inside of a CUDA kernel; a missing fence looks like any other code",
+    "binary": "the check reads the kinds of instructions, not the order of memory accesses",
+    "bits_op": "needs two GPUs",
+    "bits_module": "a trace changes the timing",
+    "fp32_distance": "too rare for a mean over many tokens",
+    "runtime": "launches are as registered; the log holds no values"
+   },
+   "samples": {
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "logprob-bits",
+     "command": "python -m samepath_spec.check.bits response faults/10_allreduce_fence/response_ref.npz faults/10_allreduce_fence/response_bad.npz"
+    }
+   }
+  },
+  {
+   "id": 11,
+   "name": "11_buffer_half_overlap",
+   "class": "distributed",
+   "what": "The four-rank fixture exercises overlapping buffer regions.",
+   "cause": "The all-reduce uses two halves of a shared buffer in turn. The offset of the second half depends on the message size, so a smaller message right after a larger one overlaps the half that a peer still reads.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "outside scope",
+    "binary": "outside scope",
+    "bits_op": "outside scope",
+    "bits_module": "no fixture",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "outside scope"
+   },
+   "why": {
+    "graph": "the exported graph is that of one GPU",
+    "source": "the scan does not follow buffer offsets",
+    "binary": "the check reads the kinds of instructions, not the order of memory accesses",
+    "bits_op": "one call is right; it takes two calls of different size in a row",
+    "bits_module": "a trace changes the timing",
+    "fp32_distance": "one request of 64",
+    "runtime": "launches are as registered; the log holds no values"
+   },
+   "samples": {
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "tokens",
+     "command": "python -m samepath_spec.check.bits response faults/11_buffer_half_overlap/response_ref.npz faults/11_buffer_half_overlap/response_bad.npz"
+    }
+   }
+  },
+  {
+   "id": 12,
+   "name": "12_early_release_in_text",
+   "class": "race",
+   "what": "The single-request case isolates a native launch attribute.",
+   "cause": "The switch lets a kernel release its dependents at its start, before it writes its results. A later kernel reads these results before its own wait.",
+   "note": "The rule no_early_release of the binary check exists because of this fault. The excerpt keeps only the wait, the release and one write.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "catches",
+    "binary": "catches",
+    "bits_op": "outside scope",
+    "bits_module": "no fixture",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "catches"
+   },
+   "why": {
+    "graph": "the model graph is right; the mistake is in the engine",
+    "bits_op": "the kernel is right when it runs alone; the test starts one kernel at a time",
+    "bits_module": "a trace changes the timing",
+    "fp32_distance": "too few requests"
+   },
+   "samples": {
+    "source": {
+     "good": "engine_good",
+     "bad": "engine_bad",
+     "kind": "excerpt",
+     "rule": "pdl",
+     "command": "python -m samepath_spec.check.source faults/12_early_release_in_text/engine_bad --registry faults/12_early_release_in_text/registry.json --tier xv"
+    },
+    "binary": {
+     "good": "good_sm90.ptx",
+     "bad": "bad_sm90.ptx",
+     "kind": "rebuilt",
+     "rule": "no_early_release",
+     "command": "python -m samepath_spec.check.binary faults/12_early_release_in_text/bad_sm90.ptx --no-registry --tier xv"
+    },
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "tokens",
+     "command": "python -m samepath_spec.check.bits response faults/12_early_release_in_text/response_ref.npz faults/12_early_release_in_text/response_bad.npz"
+    },
+    "runtime": {
+     "good": "launch_log_good.json",
+     "bad": "launch_log_bad.json",
+     "kind": "synthetic",
+     "rule": "pdl_gate",
+     "command": "python -m samepath_spec.check.runtime faults/12_early_release_in_text/launch_log_bad.json --registry faults/12_early_release_in_text/registry.json --tier xv"
+    }
+   }
+  },
+  {
+   "id": 13,
+   "name": "13_streams_share_buffer",
+   "class": "race",
+   "what": "The fixture exercises shared buffers across streams.",
+   "cause": "In a captured CUDA graph two layers run on two streams. Both expand their weights into one shared scratch buffer and overwrite each other.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "outside scope",
+    "binary": "outside scope",
+    "bits_op": "outside scope",
+    "bits_module": "no fixture",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "outside scope"
+   },
+   "why": {
+    "graph": "the model graph is right; the mistake is in the engine",
+    "source": "the scan does not follow buffers",
+    "binary": "the kernels are right",
+    "bits_op": "the kernel is right when it runs alone; the test starts one kernel at a time",
+    "bits_module": "a trace changes the timing",
+    "fp32_distance": "too few requests",
+    "runtime": "launches are as registered; the log holds no values"
+   },
+   "samples": {
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "tokens",
+     "command": "python -m samepath_spec.check.bits response faults/13_streams_share_buffer/response_ref.npz faults/13_streams_share_buffer/response_bad.npz"
+    }
+   }
+  },
+  {
+   "id": 14,
+   "name": "14_stale_copy",
+   "class": "kernel",
+   "what": "The layer trace isolates a stale copy between kernels.",
+   "cause": "A cache keeps a converted copy of a tensor until torch's version counter changes. A Triton kernel then changes the tensor in place, which does not touch the counter, so the next layer reads the old copy.",
+   "note": "The sample repeats the mechanism with the CPU reference.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "no fixture",
+    "binary": "outside scope",
+    "bits_op": "outside scope",
+    "bits_module": "catches",
+    "bits_response": "no fixture",
+    "fp32_distance": "no fixture",
+    "runtime": "outside scope"
+   },
+   "why": {
+    "graph": "the model graph is right; the mistake is in the engine",
+    "source": "the scan has no rule for in-place writes by a kernel",
+    "binary": "the kernels are right",
+    "bits_op": "the kernel is right, its input is old",
+    "bits_response": "no answers are stored",
+    "fp32_distance": "no answers are stored",
+    "runtime": "launches are as registered; the log holds no values"
+   },
+   "samples": {
+    "bits_module": {
+     "good": "trace_ref.npz",
+     "bad": "trace_bad.npz",
+     "kind": "model",
+     "rule": "trace-bits",
+     "command": "python -m samepath_spec.check.bits trace faults/14_stale_copy/trace_ref.npz faults/14_stale_copy/trace_bad.npz"
+    }
+   }
+  },
+  {
+   "id": 15,
+   "name": "15_vendor_norm_unfused",
+   "class": "compiler",
+   "what": "The paired builds use different norm fusion settings on sm90 and sm100.",
+   "cause": "The norm kernel of a vendor library is compiled on the machine. For sm_90 its sum of squares becomes fused multiply-adds; for sm_100 the compiler writes packed multiplications and additions, which round twice.",
+   "note": "The binary and the runtime check find it only because the registry allows the vendor kernel on sm_90 alone. By instruction rules alone the kernel passes: separate multiplications and additions are allowed in Family.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "no fixture",
+    "binary": "catches",
+    "bits_op": "catches",
+    "bits_module": "no fixture",
+    "bits_response": "catches",
+    "fp32_distance": "no fixture",
+    "runtime": "catches"
+   },
+   "why": {
+    "graph": "the model graph is right; the mistake is in the engine",
+    "source": "the call is the same on both GPUs",
+    "bits_module": "no layer trace is stored",
+    "fp32_distance": "no fp32 reference for this run"
+   },
+   "samples": {
+    "binary": {
+     "good": "good_sm90.ptx",
+     "bad": "bad_sm100.ptx",
+     "kind": "real",
+     "rule": "wrong_arch",
+     "command": "python -m samepath_spec.check.binary faults/15_vendor_norm_unfused/bad_sm100.ptx --tier family"
+    },
+    "bits_op": {
+     "good": "op_good.npz",
+     "bad": "op_bad.npz",
+     "kind": "model",
+     "rule": "op-bits",
+     "command": "python -m samepath_spec.check.bits op-pair faults/15_vendor_norm_unfused/op_good.npz faults/15_vendor_norm_unfused/op_bad.npz"
+    },
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": "logprob-bits",
+     "command": "python -m samepath_spec.check.bits response faults/15_vendor_norm_unfused/response_ref.npz faults/15_vendor_norm_unfused/response_bad.npz"
+    },
+    "runtime": {
+     "good": "launch_log_good.json",
+     "bad": "launch_log_bad.json",
+     "kind": "synthetic",
+     "rule": "wrong_arch",
+     "command": "python -m samepath_spec.check.runtime faults/15_vendor_norm_unfused/launch_log_bad.json --tier family --arch sm100"
+    }
+   }
+  },
+  {
+   "id": 16,
+   "name": "16_near_zero_weights",
+   "class": "plan error",
+   "what": "The operator fixture detects near-zero weights that affect both outputs.",
+   "cause": "Blocks of weights near 2^-100 made the scale of the integer product leave the fp32 range. The NaN spread to the head, and the next layer turned NaN into 0.",
+   "note": "The response pair shares a numerical deviation. The operator test finds it because its generator has near-zero weights. The limit of 0.0145 is 1.25 times the distance of the family tier on the same requests, chosen after the fault was known. The distance is to the default engine; there is no fp32 run.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "outside scope",
+    "binary": "outside scope",
+    "bits_op": "catches",
+    "bits_module": "misses",
+    "bits_response": "misses",
+    "fp32_distance": "catches",
+    "runtime": "outside scope"
+   },
+   "why": {
+    "graph": "the model graph is right; the mistake is in the engine",
+    "source": "depends on the weights",
+    "binary": "depends on the weights",
+    "runtime": "launches are as registered; the log holds no values"
+   },
+   "samples": {
+    "bits_op": {
+     "good": "op_good.npz",
+     "bad": "op_bad.npz",
+     "kind": "model",
+     "rule": "op-bits",
+     "command": "python -m samepath_spec.check.bits op faults/16_near_zero_weights/op_bad.npz"
+    },
+    "bits_module": {
+     "good": "trace_ref.npz",
+     "bad": "trace_bad.npz",
+     "kind": "model",
+     "rule": null,
+     "command": "python -m samepath_spec.check.bits trace faults/16_near_zero_weights/trace_ref.npz faults/16_near_zero_weights/trace_bad.npz"
+    },
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": null,
+     "command": "python -m samepath_spec.check.bits response faults/16_near_zero_weights/response_ref.npz faults/16_near_zero_weights/response_bad.npz"
+    },
+    "fp32_distance": {
+     "good": "distance_good.npz",
+     "bad": "distance_bad.npz",
+     "kind": "real",
+     "rule": "far-from-reference",
+     "command": "python -m samepath_spec.check.bits accuracy faults/16_near_zero_weights/distance_bad.npz faults/16_near_zero_weights/distance_ref.json --max-mean 0.0145 --max-single 2 --min-tokens 1000",
+     "args": {
+      "max_mean": 0.0145,
+      "max_single": 2,
+      "min_tokens": 1000
+     }
+    }
+   }
+  },
+  {
+   "id": 17,
+   "name": "17_dropped_result",
+   "class": "plan error",
+   "what": "Independent accuracy checks identify repeated tokens shared by both outputs.",
+   "cause": "The experts work in place, but a new path returns a new tensor. The caller drops it, so the expert layer returns its input.",
+   "note": "The response pair shares a numerical deviation. Against the default engine every request differs from the first token on, so there is no token to compare and the distance check fails.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "no fixture",
+    "binary": "outside scope",
+    "bits_op": "outside scope",
+    "bits_module": "no fixture",
+    "bits_response": "misses",
+    "fp32_distance": "catches",
+    "runtime": "outside scope"
+   },
+   "why": {
+    "graph": "the model graph is right; the mistake is in the engine",
+    "source": "the scan has no rule for a dropped result",
+    "binary": "the kernels are right",
+    "bits_op": "the kernel is right, its result is dropped; Family has no CPU reference",
+    "bits_module": "no layer trace is stored",
+    "runtime": "launches are as registered; the log holds no values"
+   },
+   "samples": {
+    "bits_response": {
+     "good": "response_ref.npz",
+     "bad": "response_bad.npz",
+     "kind": "real",
+     "rule": null,
+     "command": "python -m samepath_spec.check.bits response faults/17_dropped_result/response_ref.npz faults/17_dropped_result/response_bad.npz"
+    },
+    "fp32_distance": {
+     "good": "distance_good.npz",
+     "bad": "distance_bad.npz",
+     "kind": "real",
+     "rule": "too-few-tokens",
+     "command": "python -m samepath_spec.check.bits accuracy faults/17_dropped_result/distance_bad.npz faults/17_dropped_result/distance_ref.json --max-mean 0.0145 --max-single 2 --min-tokens 100",
+     "args": {
+      "max_mean": 0.0145,
+      "max_single": 2,
+      "min_tokens": 100
+     }
+    }
+   }
+  },
+  {
+   "id": 18,
+   "name": "18_rope_table_partial",
+   "class": "plan error",
+   "what": "The Gemma 4 fixture tests partial rotary tables.",
+   "cause": "It uses 1 / theta^(2i/d) for all 256 pairs of a head of 512. In these layers only a quarter of the pairs turns.",
+   "checks": {
+    "graph": "outside scope",
+    "source": "outside scope",
+    "binary": "outside scope",
+    "bits_op": "catches",
+    "bits_module": "no fixture",
+    "bits_response": "no fixture",
+    "fp32_distance": "no fixture",
+    "runtime": "outside scope"
+   },
+   "why": {
+    "graph": "the model graph is right; the mistake is in the engine",
+    "source": "the table is built on the host with registered code",
+    "binary": "the table is built on the host",
+    "bits_module": "no answers are stored",
+    "bits_response": "no answers are stored",
+    "fp32_distance": "no answers are stored",
+    "runtime": "launches are as registered; the log holds no values"
+   },
+   "samples": {
+    "bits_op": {
+     "good": "op_good.npz",
+     "bad": "op_bad.npz",
+     "kind": "model",
+     "rule": "op-bits",
+     "command": "python -m samepath_spec.check.bits op faults/18_rope_table_partial/op_bad.npz"
+    }
+   }
+  }
+ ]
+}

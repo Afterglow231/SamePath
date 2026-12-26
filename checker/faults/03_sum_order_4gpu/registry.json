@@ -1,0 +1,76 @@
+{
+ "engine": "sample",
+ "kernels": [
+  {
+   "name": "_tree_sum_kernel",
+   "file": "srt/batch_invariant_ops/kgrid_ops.py",
+   "lang": "triton",
+   "launch_sites": [
+    {
+     "file": "srt/batch_invariant_ops/kgrid_ops.py",
+     "func": "tree_all_reduce",
+     "fingerprint": "a201b594d9f7d123"
+    }
+   ],
+   "plan_op": "all_reduce_tree",
+   "tier": [
+    "xv"
+   ],
+   "arch": [
+    "sm90",
+    "sm100"
+   ],
+   "attrs": {
+    "pdl": false,
+    "fp_fusion": false
+   },
+   "evidence": {
+    "op_test": null,
+    "status": "registry"
+   },
+   "fingerprint": "8971f89261eee457"
+  }
+ ],
+ "torch_sites": [
+  {
+   "file": "srt/distributed/parallel_state.py",
+   "func": "GroupCoordinator.all_reduce",
+   "call": "tree_all_reduce",
+   "n": 0,
+   "fingerprint": "0a1ee60e9603f455",
+   "reason": "sample: comm",
+   "disposition": "plan_op",
+   "plan_op": "all_reduce_tree"
+  },
+  {
+   "file": "srt/distributed/parallel_state.py",
+   "func": "GroupCoordinator.all_reduce",
+   "call": "torch.distributed.all_reduce",
+   "n": 0,
+   "fingerprint": "0a1ee60e9603f455",
+   "reason": "",
+   "disposition": "bypassed",
+   "plan_op": null,
+   "guard": "canonical"
+  }
+ ],
+ "pdl_gates": {},
+ "guards": {
+  "canonical": {
+   "file": "srt/distributed/parallel_state.py",
+   "func": "GroupCoordinator.all_reduce",
+   "line": 15,
+   "code": "_DET_CANON_AR",
+   "value": true,
+   "by": "path"
+  }
+ },
+ "requires": {
+  "xv": {
+   "env": {
+    "SGLANG_DET_CANON_AR": "1"
+   },
+   "reason": "on more than one GPU the all-reduce of the plan must be on"
+  }
+ }
+}

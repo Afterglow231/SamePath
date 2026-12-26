@@ -1,0 +1,37 @@
+{
+"files": {
+"_det_preset.py": [
+"344aa5253e9e0787", "6024b242bc23f145"
+],
+"srt/vision.py": [
+"d477052622f2052b", "3114bbff3368e738"
+]
+},
+"reached": {
+"srt/vision.py": "srt/models/tiny.py"
+},
+"units": {
+"kernels/unused.py": {
+"<imports>": "4d5e05f5856c1a5a", "<layout>": "402013071429beda", "old_norm": "e575a668b6549043"
+},
+"srt/layers/linear.py": {
+"<imports>": "fe3a19817e3fbff1", "<layout>": "51bafe993df9c9c8", "Linear.forward": "3de651844ddce0d5", "RowParallelLinear.forward": "d575621264e3888a", "_ENABLED": "53ba4febe4ba93cf", "stock_matmul": "16bc0802a9a9d43c", "unquantized": "5e5a0f3c1b7cdda3"
+},
+"srt/layers/sampler.py": {
+"<imports>": "4d5e05f5856c1a5a", "<layout>": "35202ab55d688460", "sample": "2196cc5463f5f552"
+},
+"srt/models/tiny.py": {
+"<imports>": "1a5854b405998d48", "<layout>": "152f574e754d5dd4", "TinyModel.__init__": "c07b37fefdd1c0f7", "TinyModel.forward": "6cd2b440225ec671"
+},
+"srt/ops/cuda_gemm.py": {
+"<imports>": "f8f86e75c33ee640", "<layout>": "377ef342d844431e", "ON": "4b68241e9f23713e", "_SOURCE": "06952a5e85a0fdc4", "_library": "65dad664030ce053", "gemm": "b6366c6b145cf403"
+},
+"srt/ops/kernels.py": {
+"<imports>": "87118cdc936c239f", "<layout>": "8f525001249bbd7c", "SCALE": "fa4bc16a400629d1", "_dot_kernel": "719f939aa643d138", "_half": "7fab4526cadc106d", "_norm_kernel": "c5e8872cf380ba8e", "matmul": "fc63f71d72ef2ebc", "pdl_supported": "038090e3006d0fed", "rms_norm": "0ac39d54768514fd"
+},
+"srt/ops/tree_sum.py": {
+"<imports>": "53f965e3fd12094f", "<layout>": "91bd5f17f3224d2f", "_add_kernel": "8fb355687b416a74", "tree_all_reduce": "2499daae09442dee"
+}
+},
+"writes": {}
+}

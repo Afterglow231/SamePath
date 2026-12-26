@@ -1,0 +1,168 @@
+[
+ {
+  "op": "all_reduce_tree",
+  "tier": "xv",
+  "title": "Sum over the GPUs of a layer whose K is split: the tree over the four cells",
+  "version": "xv-1",
+  "params": {
+   "grid_cells": 4,
+   "gpus": [
+    1,
+    2,
+    4
+   ]
+  },
+  "inputs": [
+   {
+    "name": "parts",
+    "dtype": "fp32",
+    "shape": [
+     "R",
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "1 GPU: s = (c0 + c1) + (c2 + c3) of its four bf16 cells",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "2 GPUs: each forms c0 + c1 or c2 + c3 and sends it unrounded in fp32; s = part0 + part1",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "4 GPUs: each sends its bf16 cell; s = (c0 + c1) + (c2 + c3)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "fixed_tree",
+   "tree": "(c0 + c1) + (c2 + c3)",
+   "leaves": 4,
+   "leaf_dtype": "bf16",
+   "dtype": "fp32"
+  },
+  "limits": [
+   "defined for 1, 2 and 4 GPUs",
+   "both orders for 2 GPUs are part0 + part1"
+  ],
+  "graph_rules": [
+   "not_in_graph"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction",
+   "no_ftz"
+  ],
+  "ref": "samepath_spec.ref.ops:all_reduce_tree",
+  "source": [
+   "srt/batch_invariant_ops/kgrid_ops.py:tree_all_reduce",
+   "srt/batch_invariant_ops/kgrid_ops.py:_tree_sum_kernel",
+   "srt/batch_invariant_ops/tree_ar_cuda.py:ext",
+   "srt/distributed/parallel_state.py:GroupCoordinator._canonical_all_reduce"
+  ]
+ },
+ {
+  "op": "all_reduce_tree",
+  "tier": "family",
+  "title": "Sum over the GPUs of a layer whose K is split: the tree over the four cells",
+  "version": "family-1",
+  "params": {
+   "grid_cells": 4,
+   "gpus": [
+    1,
+    2,
+    4
+   ]
+  },
+  "inputs": [
+   {
+    "name": "parts",
+    "dtype": "fp32",
+    "shape": [
+     "R",
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "1 GPU: s = (c0 + c1) + (c2 + c3) of its four bf16 cells",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "2 GPUs: each forms c0 + c1 or c2 + c3 and sends it unrounded in fp32; s = part0 + part1",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "4 GPUs: each sends its bf16 cell; s = (c0 + c1) + (c2 + c3)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "fixed_tree",
+   "tree": "(c0 + c1) + (c2 + c3)",
+   "leaves": 4,
+   "leaf_dtype": "bf16",
+   "dtype": "fp32"
+  },
+  "limits": [
+   "defined for 1, 2 and 4 GPUs",
+   "both orders for 2 GPUs are part0 + part1"
+  ],
+  "graph_rules": [
+   "not_in_graph"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction",
+   "no_ftz"
+  ],
+  "ref": "samepath_spec.ref.ops:all_reduce_tree",
+  "source": [
+   "srt/batch_invariant_ops/kgrid_ops.py:tree_all_reduce",
+   "srt/batch_invariant_ops/kgrid_ops.py:_tree_sum_kernel",
+   "srt/batch_invariant_ops/tree_ar_cuda.py:ext",
+   "srt/distributed/parallel_state.py:GroupCoordinator._canonical_all_reduce"
+  ]
+ }
+]

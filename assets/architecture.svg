@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 356" width="1200" height="356">
+  <title>SamePath — Execution varies freely, the numerical contract stays frozen, outputs match bit for bit</title>
+  <defs>
+    <linearGradient id="spineGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="55%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Open white canvas with subtle border for GitHub Light & Dark -->
+  <rect x="1" y="1" width="1198" height="354" rx="16" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.5"/>
+
+  <g font-family="DejaVu Sans, Liberation Sans, Helvetica, Arial, sans-serif">
+    <!-- Zone 1: Left (Varies freely — open text, zero boxes) -->
+    <text x="224" y="48" text-anchor="end" font-size="11" font-weight="bold" fill="#6E7781" letter-spacing="0.8">VARY FREELY</text>
+
+    <g text-anchor="end" font-size="14" font-weight="bold" fill="#24292F">
+      <text x="224" y="96">Dynamic batching</text>
+      <text x="224" y="144">Prefix cache</text>
+      <text x="224" y="192">Speculation</text>
+      <text x="224" y="240">TP 1 · 2 · 4</text>
+      <text x="224" y="288">GPU / TPU</text>
+    </g>
+
+    <!-- Gentle funnel threads converging onto the frozen spine -->
+    <g fill="none" stroke="#CBD5E1" stroke-width="1.6" stroke-linecap="round">
+      <path d="M 240 91 C 288 91, 288 187, 326 187"/>
+      <path d="M 240 139 C 284 139, 284 187, 326 187"/>
+      <path d="M 240 187 L 326 187"/>
+      <path d="M 240 235 C 284 235, 284 187, 326 187"/>
+      <path d="M 240 283 C 288 283, 288 187, 326 187"/>
+    </g>
+    <circle cx="330" cy="187" r="4.5" fill="#2563EB"/>
+
+    <!-- Zone 2: Center (Frozen Numerical Spine — unified vertical rule, zero nested boxes) -->
+    <text x="352" y="48" font-size="11" font-weight="bold" fill="#0969DA" letter-spacing="0.8">FROZEN NUMERICAL CONTRACT</text>
+
+    <rect x="330" y="72" width="4" height="232" rx="2" fill="url(#spineGrad)"/>
+
+    <!-- Hairline row dividers -->
+    <line x1="352" y1="115" x2="862" y2="115" stroke="#EEF2F6" stroke-width="1"/>
+    <line x1="352" y1="163" x2="862" y2="163" stroke="#EEF2F6" stroke-width="1"/>
+    <line x1="352" y1="211" x2="862" y2="211" stroke="#EEF2F6" stroke-width="1"/>
+    <line x1="352" y1="259" x2="862" y2="259" stroke="#EEF2F6" stroke-width="1"/>
+
+    <!-- Row 01 -->
+    <text x="352" y="96" font-family="DejaVu Sans Mono, Liberation Mono, Consolas, monospace" font-size="12" fill="#8B949E">01</text>
+    <text x="384" y="96" font-size="14" font-weight="bold" fill="#0F172A">Sampling</text>
+    <text x="488" y="96" font-size="13.5" fill="#57606A">Raw-logit greedy · Gumbel-max · Fixed-point top-p</text>
+
+    <!-- Row 02 -->
+    <text x="352" y="144" font-family="DejaVu Sans Mono, Liberation Mono, Consolas, monospace" font-size="12" fill="#8B949E">02</text>
+    <text x="384" y="144" font-size="14" font-weight="bold" fill="#0F172A">Sequence</text>
+    <text x="488" y="144" font-size="13.5" fill="#57606A">512-key attention · 64-token GDN · 4-cell tree</text>
+
+    <!-- Row 03 -->
+    <text x="352" y="192" font-family="DejaVu Sans Mono, Liberation Mono, Consolas, monospace" font-size="12" fill="#8B949E">03</text>
+    <text x="384" y="192" font-size="14" font-weight="bold" fill="#0F172A">GEMM</text>
+    <text x="488" y="192" font-size="13.5" fill="#57606A">Ordered BF16 (Family) · Exact 8×INT8 (XV)</text>
+
+    <!-- Row 04 -->
+    <text x="352" y="240" font-family="DejaVu Sans Mono, Liberation Mono, Consolas, monospace" font-size="12" fill="#8B949E">04</text>
+    <text x="384" y="240" font-size="14" font-weight="bold" fill="#0F172A">Compiler</text>
+    <text x="488" y="240" font-size="13.5" fill="#57606A">Explicit rounding · No FMA fusion · GPU PDL off</text>
+
+    <!-- Row 05 -->
+    <text x="352" y="288" font-family="DejaVu Sans Mono, Liberation Mono, Consolas, monospace" font-size="12" fill="#8B949E">05</text>
+    <text x="384" y="288" font-size="14" font-weight="bold" fill="#0F172A">Tiers</text>
+    <circle cx="494" cy="283" r="4.5" fill="#2563EB"/>
+    <text x="506" y="288" font-size="13.5" font-weight="bold" fill="#1D4ED8">Family</text>
+    <text x="562" y="288" font-size="13" fill="#57606A">Hopper · Blackwell</text>
+    <circle cx="712" cy="283" r="4.5" fill="#7C3AED"/>
+    <text x="724" y="288" font-size="13.5" font-weight="bold" fill="#6D28D9">XV</text>
+    <text x="752" y="288" font-size="13" fill="#57606A">NVIDIA · AMD · TPU</text>
+
+    <!-- Connector to Output -->
+    <line x1="876" y1="187" x2="942" y2="187" stroke="#0969DA" stroke-width="2.5" stroke-linecap="round"/>
+    <polygon points="939,181 951,187 939,193" fill="#0969DA"/>
+
+    <!-- Zone 3: Right (Single high-contrast output anchor) -->
+    <rect x="956" y="96" width="196" height="182" rx="14" fill="#0D1117"/>
+    <text x="1054" y="150" text-anchor="middle" font-size="34" font-weight="bold" fill="#F0F6FC">0-bit</text>
+    <text x="1054" y="176" text-anchor="middle" font-size="15" fill="#8B949E">drift</text>
+    <line x1="984" y1="198" x2="1124" y2="198" stroke="#21262D" stroke-width="1"/>
+    <text x="1054" y="226" text-anchor="middle" font-size="13" font-weight="bold" fill="#58A6FF">Token IDs</text>
+    <text x="1054" y="250" text-anchor="middle" font-size="13" font-weight="bold" fill="#BC8CFF">FP32 Log-Probs</text>
+  </g>
+</svg>

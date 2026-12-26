@@ -1,0 +1,558 @@
+; ModuleID = 'LLVMDialectModule'
+source_filename = "LLVMDialectModule"
+target datalayout = "e-p3:32:32-p4:32:32-p5:32:32-p6:32:32-p7:32:32-i64:64-i128:128-i256:256-v16:16-v32:32-n16:32:64"
+
+@global_smem = external addrspace(3) global [0 x i8], align 16
+
+; Function Attrs: nounwind
+define ptx_kernel void @dot_add_kernel(ptr addrspace(1) %0, ptr addrspace(1) %1, ptr addrspace(1) %2, ptr addrspace(1) readnone captures(none) %3, ptr addrspace(1) readnone captures(none) %4) local_unnamed_addr #0 {
+  %6 = tail call i32 @llvm.nvvm.read.ptx.sreg.tid.x()
+  %7 = and i32 %6, 16
+  %8 = and i32 %6, 112
+  %9 = or disjoint i32 %8, 128
+  %10 = or disjoint i32 %8, 256
+  %11 = or disjoint i32 %8, 384
+  %12 = or disjoint i32 %8, 512
+  %13 = or disjoint i32 %8, 640
+  %14 = or disjoint i32 %8, 768
+  %15 = or disjoint i32 %8, 896
+  %16 = zext nneg i32 %8 to i64
+  %17 = getelementptr bfloat, ptr addrspace(1) %0, i64 %16
+  %18 = zext nneg i32 %9 to i64
+  %19 = getelementptr bfloat, ptr addrspace(1) %0, i64 %18
+  %20 = zext nneg i32 %10 to i64
+  %21 = getelementptr bfloat, ptr addrspace(1) %0, i64 %20
+  %22 = zext nneg i32 %11 to i64
+  %23 = getelementptr bfloat, ptr addrspace(1) %0, i64 %22
+  %24 = zext nneg i32 %12 to i64
+  %25 = getelementptr bfloat, ptr addrspace(1) %0, i64 %24
+  %26 = zext nneg i32 %13 to i64
+  %27 = getelementptr bfloat, ptr addrspace(1) %0, i64 %26
+  %28 = zext nneg i32 %14 to i64
+  %29 = getelementptr bfloat, ptr addrspace(1) %0, i64 %28
+  %30 = zext nneg i32 %15 to i64
+  %31 = getelementptr bfloat, ptr addrspace(1) %0, i64 %30
+  %32 = and i32 %6, 15
+  %33 = zext nneg i32 %32 to i64
+  %34 = getelementptr bfloat, ptr addrspace(1) %17, i64 %33
+  %35 = getelementptr bfloat, ptr addrspace(1) %19, i64 %33
+  %36 = getelementptr bfloat, ptr addrspace(1) %21, i64 %33
+  %37 = getelementptr bfloat, ptr addrspace(1) %23, i64 %33
+  %38 = getelementptr bfloat, ptr addrspace(1) %25, i64 %33
+  %39 = getelementptr bfloat, ptr addrspace(1) %27, i64 %33
+  %40 = getelementptr bfloat, ptr addrspace(1) %29, i64 %33
+  %41 = getelementptr bfloat, ptr addrspace(1) %31, i64 %33
+  %42 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %34) #5
+  %43 = bitcast i16 %42 to bfloat
+  %44 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %35) #5
+  %45 = bitcast i16 %44 to bfloat
+  %46 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %36) #5
+  %47 = bitcast i16 %46 to bfloat
+  %48 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %37) #5
+  %49 = bitcast i16 %48 to bfloat
+  %50 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %38) #5
+  %51 = bitcast i16 %50 to bfloat
+  %52 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %39) #5
+  %53 = bitcast i16 %52 to bfloat
+  %54 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %40) #5
+  %55 = bitcast i16 %54 to bfloat
+  %56 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %41) #5
+  %57 = bitcast i16 %56 to bfloat
+  %58 = fpext bfloat %43 to float
+  %59 = fpext bfloat %45 to float
+  %60 = fpext bfloat %47 to float
+  %61 = fpext bfloat %49 to float
+  %62 = fpext bfloat %51 to float
+  %63 = fpext bfloat %53 to float
+  %64 = fpext bfloat %55 to float
+  %65 = fpext bfloat %57 to float
+  %66 = shl nuw nsw i32 %6, 6
+  %67 = and i32 %66, 1536
+  %68 = and i32 %6, 7
+  %69 = shl nuw nsw i32 %68, 4
+  %70 = shl nuw nsw i32 %6, 2
+  %71 = and i32 %70, 384
+  %72 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %69
+  %73 = getelementptr inbounds nuw i8, ptr addrspace(3) %72, i32 %67
+  %74 = getelementptr inbounds nuw i8, ptr addrspace(3) %73, i32 %71
+  %75 = bitcast float %58 to i32
+  %76 = bitcast float %59 to i32
+  %77 = bitcast float %60 to i32
+  %78 = bitcast float %61 to i32
+  tail call void @llvm.nvvm.stmatrix.sync.aligned.m8n8.x4.b16.p3(ptr addrspace(3) %74, i32 %75, i32 %76, i32 %77, i32 %78)
+  %79 = getelementptr inbounds nuw i8, ptr addrspace(3) %74, i32 2048
+  %80 = bitcast float %62 to i32
+  %81 = bitcast float %63 to i32
+  %82 = bitcast float %64 to i32
+  %83 = bitcast float %65 to i32
+  tail call void @llvm.nvvm.stmatrix.sync.aligned.m8n8.x4.b16.p3(ptr addrspace(3) nonnull %79, i32 %80, i32 %81, i32 %82, i32 %83)
+  %84 = getelementptr bfloat, ptr addrspace(1) %1, i64 %16
+  %85 = getelementptr bfloat, ptr addrspace(1) %1, i64 %18
+  %86 = getelementptr bfloat, ptr addrspace(1) %84, i64 %33
+  %87 = getelementptr bfloat, ptr addrspace(1) %85, i64 %33
+  %88 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %86) #5
+  %89 = bitcast i16 %88 to bfloat
+  %90 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %87) #5
+  %91 = bitcast i16 %90 to bfloat
+  %92 = fpext bfloat %89 to float
+  %93 = fpext bfloat %91 to float
+  %94 = lshr i32 %6, 1
+  %95 = or i32 %7, %94
+  %96 = shl nuw nsw i32 %6, 4
+  %97 = and i32 %96, 112
+  %98 = shl nuw nsw i32 %95, 3
+  %99 = and i32 %98, 384
+  %100 = and i32 %66, 512
+  %101 = getelementptr inbounds nuw i8, ptr addrspace(3) getelementptr (i8, ptr addrspace(3) @global_smem, i32 4096), i32 %97
+  %102 = getelementptr inbounds nuw i8, ptr addrspace(3) %101, i32 %100
+  %103 = getelementptr inbounds nuw i8, ptr addrspace(3) %102, i32 %99
+  %104 = bitcast float %92 to i32
+  %105 = bitcast float %93 to i32
+  tail call void @llvm.nvvm.stmatrix.sync.aligned.m8n8.x2.b16.p3(ptr addrspace(3) %103, i32 %104, i32 %105)
+  %106 = getelementptr float, ptr addrspace(1) %2, i64 %16
+  %107 = getelementptr float, ptr addrspace(1) %2, i64 %18
+  %108 = getelementptr float, ptr addrspace(1) %2, i64 %20
+  %109 = getelementptr float, ptr addrspace(1) %2, i64 %22
+  %110 = getelementptr float, ptr addrspace(1) %2, i64 %24
+  %111 = getelementptr float, ptr addrspace(1) %2, i64 %26
+  %112 = getelementptr float, ptr addrspace(1) %2, i64 %28
+  %113 = getelementptr float, ptr addrspace(1) %2, i64 %30
+  %114 = getelementptr float, ptr addrspace(1) %106, i64 %33
+  %115 = getelementptr float, ptr addrspace(1) %107, i64 %33
+  %116 = getelementptr float, ptr addrspace(1) %108, i64 %33
+  %117 = getelementptr float, ptr addrspace(1) %109, i64 %33
+  %118 = getelementptr float, ptr addrspace(1) %110, i64 %33
+  %119 = getelementptr float, ptr addrspace(1) %111, i64 %33
+  %120 = getelementptr float, ptr addrspace(1) %112, i64 %33
+  %121 = getelementptr float, ptr addrspace(1) %113, i64 %33
+  %122 = tail call i32 asm sideeffect "mov.u32 $0, 0x0;\0A\09ld.global.b32 { $0 }, [ $1 + 0 ];", "=r,l"(ptr addrspace(1) %114) #5
+  %123 = tail call i32 asm sideeffect "mov.u32 $0, 0x0;\0A\09ld.global.b32 { $0 }, [ $1 + 0 ];", "=r,l"(ptr addrspace(1) %115) #5
+  %124 = tail call i32 asm sideeffect "mov.u32 $0, 0x0;\0A\09ld.global.b32 { $0 }, [ $1 + 0 ];", "=r,l"(ptr addrspace(1) %116) #5
+  %125 = tail call i32 asm sideeffect "mov.u32 $0, 0x0;\0A\09ld.global.b32 { $0 }, [ $1 + 0 ];", "=r,l"(ptr addrspace(1) %117) #5
+  %126 = tail call i32 asm sideeffect "mov.u32 $0, 0x0;\0A\09ld.global.b32 { $0 }, [ $1 + 0 ];", "=r,l"(ptr addrspace(1) %118) #5
+  %127 = tail call i32 asm sideeffect "mov.u32 $0, 0x0;\0A\09ld.global.b32 { $0 }, [ $1 + 0 ];", "=r,l"(ptr addrspace(1) %119) #5
+  %128 = tail call i32 asm sideeffect "mov.u32 $0, 0x0;\0A\09ld.global.b32 { $0 }, [ $1 + 0 ];", "=r,l"(ptr addrspace(1) %120) #5
+  %129 = tail call i32 asm sideeffect "mov.u32 $0, 0x0;\0A\09ld.global.b32 { $0 }, [ $1 + 0 ];", "=r,l"(ptr addrspace(1) %121) #5
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  %130 = and i32 %96, 1920
+  %131 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %130
+  %132 = load float, ptr addrspace(3) %131, align 16
+  %133 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 4
+  %134 = load float, ptr addrspace(3) %133, align 4
+  %135 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 8
+  %136 = load float, ptr addrspace(3) %135, align 8
+  %137 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 12
+  %138 = load float, ptr addrspace(3) %137, align 4
+  %139 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 16
+  %140 = load float, ptr addrspace(3) %139, align 16
+  %141 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 20
+  %142 = load float, ptr addrspace(3) %141, align 4
+  %143 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 24
+  %144 = load float, ptr addrspace(3) %143, align 8
+  %145 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 28
+  %146 = load float, ptr addrspace(3) %145, align 4
+  %147 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 32
+  %148 = load float, ptr addrspace(3) %147, align 16
+  %149 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 36
+  %150 = load float, ptr addrspace(3) %149, align 4
+  %151 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 40
+  %152 = load float, ptr addrspace(3) %151, align 8
+  %153 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 44
+  %154 = load float, ptr addrspace(3) %153, align 4
+  %155 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 48
+  %156 = load float, ptr addrspace(3) %155, align 16
+  %157 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 52
+  %158 = load float, ptr addrspace(3) %157, align 4
+  %159 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 56
+  %160 = load float, ptr addrspace(3) %159, align 8
+  %161 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 60
+  %162 = load float, ptr addrspace(3) %161, align 4
+  %163 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 64
+  %164 = load float, ptr addrspace(3) %163, align 16
+  %165 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 68
+  %166 = load float, ptr addrspace(3) %165, align 4
+  %167 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 72
+  %168 = load float, ptr addrspace(3) %167, align 8
+  %169 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 76
+  %170 = load float, ptr addrspace(3) %169, align 4
+  %171 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 80
+  %172 = load float, ptr addrspace(3) %171, align 16
+  %173 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 84
+  %174 = load float, ptr addrspace(3) %173, align 4
+  %175 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 88
+  %176 = load float, ptr addrspace(3) %175, align 8
+  %177 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 92
+  %178 = load float, ptr addrspace(3) %177, align 4
+  %179 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 96
+  %180 = load float, ptr addrspace(3) %179, align 16
+  %181 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 100
+  %182 = load float, ptr addrspace(3) %181, align 4
+  %183 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 104
+  %184 = load float, ptr addrspace(3) %183, align 8
+  %185 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 108
+  %186 = load float, ptr addrspace(3) %185, align 4
+  %187 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 112
+  %188 = load float, ptr addrspace(3) %187, align 16
+  %189 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 116
+  %190 = load float, ptr addrspace(3) %189, align 4
+  %191 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 120
+  %192 = load float, ptr addrspace(3) %191, align 8
+  %193 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 124
+  %194 = load float, ptr addrspace(3) %193, align 4
+  %195 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2048
+  %196 = load float, ptr addrspace(3) %195, align 16
+  %197 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2052
+  %198 = load float, ptr addrspace(3) %197, align 4
+  %199 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2056
+  %200 = load float, ptr addrspace(3) %199, align 8
+  %201 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2060
+  %202 = load float, ptr addrspace(3) %201, align 4
+  %203 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2064
+  %204 = load float, ptr addrspace(3) %203, align 16
+  %205 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2068
+  %206 = load float, ptr addrspace(3) %205, align 4
+  %207 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2072
+  %208 = load float, ptr addrspace(3) %207, align 8
+  %209 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2076
+  %210 = load float, ptr addrspace(3) %209, align 4
+  %211 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2080
+  %212 = load float, ptr addrspace(3) %211, align 16
+  %213 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2084
+  %214 = load float, ptr addrspace(3) %213, align 4
+  %215 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2088
+  %216 = load float, ptr addrspace(3) %215, align 8
+  %217 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2092
+  %218 = load float, ptr addrspace(3) %217, align 4
+  %219 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2096
+  %220 = load float, ptr addrspace(3) %219, align 16
+  %221 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2100
+  %222 = load float, ptr addrspace(3) %221, align 4
+  %223 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2104
+  %224 = load float, ptr addrspace(3) %223, align 8
+  %225 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2108
+  %226 = load float, ptr addrspace(3) %225, align 4
+  %227 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2112
+  %228 = load float, ptr addrspace(3) %227, align 16
+  %229 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2116
+  %230 = load float, ptr addrspace(3) %229, align 4
+  %231 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2120
+  %232 = load float, ptr addrspace(3) %231, align 8
+  %233 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2124
+  %234 = load float, ptr addrspace(3) %233, align 4
+  %235 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2128
+  %236 = load float, ptr addrspace(3) %235, align 16
+  %237 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2132
+  %238 = load float, ptr addrspace(3) %237, align 4
+  %239 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2136
+  %240 = load float, ptr addrspace(3) %239, align 8
+  %241 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2140
+  %242 = load float, ptr addrspace(3) %241, align 4
+  %243 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2144
+  %244 = load float, ptr addrspace(3) %243, align 16
+  %245 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2148
+  %246 = load float, ptr addrspace(3) %245, align 4
+  %247 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2152
+  %248 = load float, ptr addrspace(3) %247, align 8
+  %249 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2156
+  %250 = load float, ptr addrspace(3) %249, align 4
+  %251 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2160
+  %252 = load float, ptr addrspace(3) %251, align 16
+  %253 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2164
+  %254 = load float, ptr addrspace(3) %253, align 4
+  %255 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2168
+  %256 = load float, ptr addrspace(3) %255, align 8
+  %257 = getelementptr inbounds nuw i8, ptr addrspace(3) %131, i32 2172
+  %258 = load float, ptr addrspace(3) %257, align 4
+  %259 = shl nuw nsw i32 %68, 3
+  %260 = getelementptr inbounds nuw i8, ptr addrspace(3) getelementptr (i8, ptr addrspace(3) @global_smem, i32 4096), i32 %259
+  %261 = load float, ptr addrspace(3) %260, align 8
+  %262 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 4
+  %263 = load float, ptr addrspace(3) %262, align 4
+  %264 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 64
+  %265 = load float, ptr addrspace(3) %264, align 8
+  %266 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 68
+  %267 = load float, ptr addrspace(3) %266, align 4
+  %268 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 128
+  %269 = load float, ptr addrspace(3) %268, align 8
+  %270 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 132
+  %271 = load float, ptr addrspace(3) %270, align 4
+  %272 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 192
+  %273 = load float, ptr addrspace(3) %272, align 8
+  %274 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 196
+  %275 = load float, ptr addrspace(3) %274, align 4
+  %276 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 256
+  %277 = load float, ptr addrspace(3) %276, align 8
+  %278 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 260
+  %279 = load float, ptr addrspace(3) %278, align 4
+  %280 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 320
+  %281 = load float, ptr addrspace(3) %280, align 8
+  %282 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 324
+  %283 = load float, ptr addrspace(3) %282, align 4
+  %284 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 384
+  %285 = load float, ptr addrspace(3) %284, align 8
+  %286 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 388
+  %287 = load float, ptr addrspace(3) %286, align 4
+  %288 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 448
+  %289 = load float, ptr addrspace(3) %288, align 8
+  %290 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 452
+  %291 = load float, ptr addrspace(3) %290, align 4
+  %292 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 512
+  %293 = load float, ptr addrspace(3) %292, align 8
+  %294 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 516
+  %295 = load float, ptr addrspace(3) %294, align 4
+  %296 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 576
+  %297 = load float, ptr addrspace(3) %296, align 8
+  %298 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 580
+  %299 = load float, ptr addrspace(3) %298, align 4
+  %300 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 640
+  %301 = load float, ptr addrspace(3) %300, align 8
+  %302 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 644
+  %303 = load float, ptr addrspace(3) %302, align 4
+  %304 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 704
+  %305 = load float, ptr addrspace(3) %304, align 8
+  %306 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 708
+  %307 = load float, ptr addrspace(3) %306, align 4
+  %308 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 768
+  %309 = load float, ptr addrspace(3) %308, align 8
+  %310 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 772
+  %311 = load float, ptr addrspace(3) %310, align 4
+  %312 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 832
+  %313 = load float, ptr addrspace(3) %312, align 8
+  %314 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 836
+  %315 = load float, ptr addrspace(3) %314, align 4
+  %316 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 896
+  %317 = load float, ptr addrspace(3) %316, align 8
+  %318 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 900
+  %319 = load float, ptr addrspace(3) %318, align 4
+  %320 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 960
+  %321 = load float, ptr addrspace(3) %320, align 8
+  %322 = getelementptr inbounds nuw i8, ptr addrspace(3) %260, i32 964
+  %323 = load float, ptr addrspace(3) %322, align 4
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  %324 = shl nuw nsw i32 %6, 3
+  %325 = and i32 %324, 248
+  %326 = and i32 %6, 32
+  %327 = icmp eq i32 %326, 0
+  %328 = select i1 %327, i32 0, i32 2056
+  %329 = and i32 %70, 256
+  %330 = xor i32 %328, %325
+  %331 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %329
+  %332 = getelementptr inbounds nuw i8, ptr addrspace(3) %331, i32 %330
+  tail call void asm sideeffect "st.shared.v2.b32 [ $0 + 0 ], { $1, $2 };", "r,r,r"(ptr addrspace(3) %332, i32 %122, i32 %126) #5
+  %333 = getelementptr inbounds nuw i8, ptr addrspace(3) %332, i32 512
+  tail call void asm sideeffect "st.shared.v2.b32 [ $0 + 0 ], { $1, $2 };", "r,r,r"(ptr addrspace(3) nonnull %333, i32 %123, i32 %127) #5
+  %334 = getelementptr inbounds nuw i8, ptr addrspace(3) %332, i32 1024
+  tail call void asm sideeffect "st.shared.v2.b32 [ $0 + 0 ], { $1, $2 };", "r,r,r"(ptr addrspace(3) nonnull %334, i32 %124, i32 %128) #5
+  %335 = getelementptr inbounds nuw i8, ptr addrspace(3) %332, i32 1536
+  tail call void asm sideeffect "st.shared.v2.b32 [ $0 + 0 ], { $1, $2 };", "r,r,r"(ptr addrspace(3) nonnull %335, i32 %125, i32 %129) #5
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  %336 = and i32 %96, 1904
+  %337 = and i32 %6, 8
+  %338 = icmp eq i32 %337, 0
+  %339 = select i1 %338, i32 0, i32 2056
+  %340 = or disjoint i32 %339, %336
+  %341 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %340
+  %342 = load float, ptr addrspace(3) %341, align 8
+  %343 = getelementptr inbounds nuw i8, ptr addrspace(3) %341, i32 4
+  %344 = load float, ptr addrspace(3) %343, align 4
+  %345 = getelementptr inbounds nuw i8, ptr addrspace(3) %341, i32 128
+  %346 = load float, ptr addrspace(3) %345, align 8
+  %347 = getelementptr inbounds nuw i8, ptr addrspace(3) %341, i32 132
+  %348 = load float, ptr addrspace(3) %347, align 4
+  %349 = xor i32 %340, 8
+  %350 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %349
+  %351 = load float, ptr addrspace(3) %350, align 8
+  %352 = getelementptr inbounds nuw i8, ptr addrspace(3) %350, i32 4
+  %353 = load float, ptr addrspace(3) %352, align 4
+  %354 = getelementptr inbounds nuw i8, ptr addrspace(3) %350, i32 128
+  %355 = load float, ptr addrspace(3) %354, align 8
+  %356 = getelementptr inbounds nuw i8, ptr addrspace(3) %350, i32 132
+  %357 = load float, ptr addrspace(3) %356, align 4
+  %358 = tail call float @llvm.fmuladd.f32(float %132, float %261, float %342)
+  %359 = tail call float @llvm.fmuladd.f32(float %134, float %265, float %358)
+  %360 = tail call float @llvm.fmuladd.f32(float %136, float %269, float %359)
+  %361 = tail call float @llvm.fmuladd.f32(float %138, float %273, float %360)
+  %362 = tail call float @llvm.fmuladd.f32(float %140, float %277, float %361)
+  %363 = tail call float @llvm.fmuladd.f32(float %142, float %281, float %362)
+  %364 = tail call float @llvm.fmuladd.f32(float %144, float %285, float %363)
+  %365 = tail call float @llvm.fmuladd.f32(float %146, float %289, float %364)
+  %366 = tail call float @llvm.fmuladd.f32(float %148, float %293, float %365)
+  %367 = tail call float @llvm.fmuladd.f32(float %150, float %297, float %366)
+  %368 = tail call float @llvm.fmuladd.f32(float %152, float %301, float %367)
+  %369 = tail call float @llvm.fmuladd.f32(float %154, float %305, float %368)
+  %370 = tail call float @llvm.fmuladd.f32(float %156, float %309, float %369)
+  %371 = tail call float @llvm.fmuladd.f32(float %158, float %313, float %370)
+  %372 = tail call float @llvm.fmuladd.f32(float %160, float %317, float %371)
+  %373 = tail call float @llvm.fmuladd.f32(float %162, float %321, float %372)
+  %374 = tail call float @llvm.fmuladd.f32(float %132, float %263, float %351)
+  %375 = tail call float @llvm.fmuladd.f32(float %134, float %267, float %374)
+  %376 = tail call float @llvm.fmuladd.f32(float %136, float %271, float %375)
+  %377 = tail call float @llvm.fmuladd.f32(float %138, float %275, float %376)
+  %378 = tail call float @llvm.fmuladd.f32(float %140, float %279, float %377)
+  %379 = tail call float @llvm.fmuladd.f32(float %142, float %283, float %378)
+  %380 = tail call float @llvm.fmuladd.f32(float %144, float %287, float %379)
+  %381 = tail call float @llvm.fmuladd.f32(float %146, float %291, float %380)
+  %382 = tail call float @llvm.fmuladd.f32(float %148, float %295, float %381)
+  %383 = tail call float @llvm.fmuladd.f32(float %150, float %299, float %382)
+  %384 = tail call float @llvm.fmuladd.f32(float %152, float %303, float %383)
+  %385 = tail call float @llvm.fmuladd.f32(float %154, float %307, float %384)
+  %386 = tail call float @llvm.fmuladd.f32(float %156, float %311, float %385)
+  %387 = tail call float @llvm.fmuladd.f32(float %158, float %315, float %386)
+  %388 = tail call float @llvm.fmuladd.f32(float %160, float %319, float %387)
+  %389 = tail call float @llvm.fmuladd.f32(float %162, float %323, float %388)
+  %390 = tail call float @llvm.fmuladd.f32(float %164, float %261, float %346)
+  %391 = tail call float @llvm.fmuladd.f32(float %166, float %265, float %390)
+  %392 = tail call float @llvm.fmuladd.f32(float %168, float %269, float %391)
+  %393 = tail call float @llvm.fmuladd.f32(float %170, float %273, float %392)
+  %394 = tail call float @llvm.fmuladd.f32(float %172, float %277, float %393)
+  %395 = tail call float @llvm.fmuladd.f32(float %174, float %281, float %394)
+  %396 = tail call float @llvm.fmuladd.f32(float %176, float %285, float %395)
+  %397 = tail call float @llvm.fmuladd.f32(float %178, float %289, float %396)
+  %398 = tail call float @llvm.fmuladd.f32(float %180, float %293, float %397)
+  %399 = tail call float @llvm.fmuladd.f32(float %182, float %297, float %398)
+  %400 = tail call float @llvm.fmuladd.f32(float %184, float %301, float %399)
+  %401 = tail call float @llvm.fmuladd.f32(float %186, float %305, float %400)
+  %402 = tail call float @llvm.fmuladd.f32(float %188, float %309, float %401)
+  %403 = tail call float @llvm.fmuladd.f32(float %190, float %313, float %402)
+  %404 = tail call float @llvm.fmuladd.f32(float %192, float %317, float %403)
+  %405 = tail call float @llvm.fmuladd.f32(float %194, float %321, float %404)
+  %406 = tail call float @llvm.fmuladd.f32(float %164, float %263, float %355)
+  %407 = tail call float @llvm.fmuladd.f32(float %166, float %267, float %406)
+  %408 = tail call float @llvm.fmuladd.f32(float %168, float %271, float %407)
+  %409 = tail call float @llvm.fmuladd.f32(float %170, float %275, float %408)
+  %410 = tail call float @llvm.fmuladd.f32(float %172, float %279, float %409)
+  %411 = tail call float @llvm.fmuladd.f32(float %174, float %283, float %410)
+  %412 = tail call float @llvm.fmuladd.f32(float %176, float %287, float %411)
+  %413 = tail call float @llvm.fmuladd.f32(float %178, float %291, float %412)
+  %414 = tail call float @llvm.fmuladd.f32(float %180, float %295, float %413)
+  %415 = tail call float @llvm.fmuladd.f32(float %182, float %299, float %414)
+  %416 = tail call float @llvm.fmuladd.f32(float %184, float %303, float %415)
+  %417 = tail call float @llvm.fmuladd.f32(float %186, float %307, float %416)
+  %418 = tail call float @llvm.fmuladd.f32(float %188, float %311, float %417)
+  %419 = tail call float @llvm.fmuladd.f32(float %190, float %315, float %418)
+  %420 = tail call float @llvm.fmuladd.f32(float %192, float %319, float %419)
+  %421 = tail call float @llvm.fmuladd.f32(float %194, float %323, float %420)
+  %422 = tail call float @llvm.fmuladd.f32(float %196, float %261, float %344)
+  %423 = tail call float @llvm.fmuladd.f32(float %198, float %265, float %422)
+  %424 = tail call float @llvm.fmuladd.f32(float %200, float %269, float %423)
+  %425 = tail call float @llvm.fmuladd.f32(float %202, float %273, float %424)
+  %426 = tail call float @llvm.fmuladd.f32(float %204, float %277, float %425)
+  %427 = tail call float @llvm.fmuladd.f32(float %206, float %281, float %426)
+  %428 = tail call float @llvm.fmuladd.f32(float %208, float %285, float %427)
+  %429 = tail call float @llvm.fmuladd.f32(float %210, float %289, float %428)
+  %430 = tail call float @llvm.fmuladd.f32(float %212, float %293, float %429)
+  %431 = tail call float @llvm.fmuladd.f32(float %214, float %297, float %430)
+  %432 = tail call float @llvm.fmuladd.f32(float %216, float %301, float %431)
+  %433 = tail call float @llvm.fmuladd.f32(float %218, float %305, float %432)
+  %434 = tail call float @llvm.fmuladd.f32(float %220, float %309, float %433)
+  %435 = tail call float @llvm.fmuladd.f32(float %222, float %313, float %434)
+  %436 = tail call float @llvm.fmuladd.f32(float %224, float %317, float %435)
+  %437 = tail call float @llvm.fmuladd.f32(float %226, float %321, float %436)
+  %438 = tail call float @llvm.fmuladd.f32(float %196, float %263, float %353)
+  %439 = tail call float @llvm.fmuladd.f32(float %198, float %267, float %438)
+  %440 = tail call float @llvm.fmuladd.f32(float %200, float %271, float %439)
+  %441 = tail call float @llvm.fmuladd.f32(float %202, float %275, float %440)
+  %442 = tail call float @llvm.fmuladd.f32(float %204, float %279, float %441)
+  %443 = tail call float @llvm.fmuladd.f32(float %206, float %283, float %442)
+  %444 = tail call float @llvm.fmuladd.f32(float %208, float %287, float %443)
+  %445 = tail call float @llvm.fmuladd.f32(float %210, float %291, float %444)
+  %446 = tail call float @llvm.fmuladd.f32(float %212, float %295, float %445)
+  %447 = tail call float @llvm.fmuladd.f32(float %214, float %299, float %446)
+  %448 = tail call float @llvm.fmuladd.f32(float %216, float %303, float %447)
+  %449 = tail call float @llvm.fmuladd.f32(float %218, float %307, float %448)
+  %450 = tail call float @llvm.fmuladd.f32(float %220, float %311, float %449)
+  %451 = tail call float @llvm.fmuladd.f32(float %222, float %315, float %450)
+  %452 = tail call float @llvm.fmuladd.f32(float %224, float %319, float %451)
+  %453 = tail call float @llvm.fmuladd.f32(float %226, float %323, float %452)
+  %454 = tail call float @llvm.fmuladd.f32(float %228, float %261, float %348)
+  %455 = tail call float @llvm.fmuladd.f32(float %230, float %265, float %454)
+  %456 = tail call float @llvm.fmuladd.f32(float %232, float %269, float %455)
+  %457 = tail call float @llvm.fmuladd.f32(float %234, float %273, float %456)
+  %458 = tail call float @llvm.fmuladd.f32(float %236, float %277, float %457)
+  %459 = tail call float @llvm.fmuladd.f32(float %238, float %281, float %458)
+  %460 = tail call float @llvm.fmuladd.f32(float %240, float %285, float %459)
+  %461 = tail call float @llvm.fmuladd.f32(float %242, float %289, float %460)
+  %462 = tail call float @llvm.fmuladd.f32(float %244, float %293, float %461)
+  %463 = tail call float @llvm.fmuladd.f32(float %246, float %297, float %462)
+  %464 = tail call float @llvm.fmuladd.f32(float %248, float %301, float %463)
+  %465 = tail call float @llvm.fmuladd.f32(float %250, float %305, float %464)
+  %466 = tail call float @llvm.fmuladd.f32(float %252, float %309, float %465)
+  %467 = tail call float @llvm.fmuladd.f32(float %254, float %313, float %466)
+  %468 = tail call float @llvm.fmuladd.f32(float %256, float %317, float %467)
+  %469 = tail call float @llvm.fmuladd.f32(float %258, float %321, float %468)
+  %470 = tail call float @llvm.fmuladd.f32(float %228, float %263, float %357)
+  %471 = tail call float @llvm.fmuladd.f32(float %230, float %267, float %470)
+  %472 = tail call float @llvm.fmuladd.f32(float %232, float %271, float %471)
+  %473 = tail call float @llvm.fmuladd.f32(float %234, float %275, float %472)
+  %474 = tail call float @llvm.fmuladd.f32(float %236, float %279, float %473)
+  %475 = tail call float @llvm.fmuladd.f32(float %238, float %283, float %474)
+  %476 = tail call float @llvm.fmuladd.f32(float %240, float %287, float %475)
+  %477 = tail call float @llvm.fmuladd.f32(float %242, float %291, float %476)
+  %478 = tail call float @llvm.fmuladd.f32(float %244, float %295, float %477)
+  %479 = tail call float @llvm.fmuladd.f32(float %246, float %299, float %478)
+  %480 = tail call float @llvm.fmuladd.f32(float %248, float %303, float %479)
+  %481 = tail call float @llvm.fmuladd.f32(float %250, float %307, float %480)
+  %482 = tail call float @llvm.fmuladd.f32(float %252, float %311, float %481)
+  %483 = tail call float @llvm.fmuladd.f32(float %254, float %315, float %482)
+  %484 = tail call float @llvm.fmuladd.f32(float %256, float %319, float %483)
+  %485 = tail call float @llvm.fmuladd.f32(float %258, float %323, float %484)
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  %486 = bitcast float %373 to i32
+  %487 = bitcast float %437 to i32
+  tail call void asm sideeffect "st.shared.v2.b32 [ $0 + 0 ], { $1, $2 };", "r,r,r"(ptr addrspace(3) %341, i32 %486, i32 %487) #5
+  %488 = bitcast float %405 to i32
+  %489 = bitcast float %469 to i32
+  tail call void asm sideeffect "st.shared.v2.b32 [ $0 + 0 ], { $1, $2 };", "r,r,r"(ptr addrspace(3) nonnull %345, i32 %488, i32 %489) #5
+  %490 = bitcast float %389 to i32
+  %491 = bitcast float %453 to i32
+  tail call void asm sideeffect "st.shared.v2.b32 [ $0 + 0 ], { $1, $2 };", "r,r,r"(ptr addrspace(3) %350, i32 %490, i32 %491) #5
+  %492 = bitcast float %421 to i32
+  %493 = bitcast float %485 to i32
+  tail call void asm sideeffect "st.shared.v2.b32 [ $0 + 0 ], { $1, $2 };", "r,r,r"(ptr addrspace(3) nonnull %354, i32 %492, i32 %493) #5
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  %494 = load <2 x i32>, ptr addrspace(3) %332, align 8
+  %495 = load <2 x i32>, ptr addrspace(3) %333, align 8
+  %496 = load <2 x i32>, ptr addrspace(3) %334, align 8
+  %497 = load <2 x i32>, ptr addrspace(3) %335, align 8
+  %.extract = extractelement <2 x i32> %494, i64 0
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %.extract, ptr addrspace(1) %114) #5
+  %.extract112 = extractelement <2 x i32> %495, i64 0
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %.extract112, ptr addrspace(1) %115) #5
+  %.extract113 = extractelement <2 x i32> %496, i64 0
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %.extract113, ptr addrspace(1) %116) #5
+  %.extract114 = extractelement <2 x i32> %497, i64 0
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %.extract114, ptr addrspace(1) %117) #5
+  %.extract115 = extractelement <2 x i32> %494, i64 1
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %.extract115, ptr addrspace(1) %118) #5
+  %.extract116 = extractelement <2 x i32> %495, i64 1
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %.extract116, ptr addrspace(1) %119) #5
+  %.extract117 = extractelement <2 x i32> %496, i64 1
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %.extract117, ptr addrspace(1) %120) #5
+  %.extract118 = extractelement <2 x i32> %497, i64 1
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %.extract118, ptr addrspace(1) %121) #5
+  ret void
+}
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none)
+declare noundef range(i32 0, 1024) i32 @llvm.nvvm.read.ptx.sreg.tid.x() #1
+
+; Function Attrs: convergent nocallback nounwind memory(argmem: write)
+declare void @llvm.nvvm.stmatrix.sync.aligned.m8n8.x4.b16.p3(ptr addrspace(3) writeonly captures(none), i32, i32, i32, i32) #2
+
+; Function Attrs: convergent nocallback nounwind memory(argmem: write)
+declare void @llvm.nvvm.stmatrix.sync.aligned.m8n8.x2.b16.p3(ptr addrspace(3) writeonly captures(none), i32, i32) #2
+
+; Function Attrs: convergent nocallback nounwind
+declare void @llvm.nvvm.barrier.cta.sync.aligned.all(i32) #3
+
+; Function Attrs: mustprogress nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+declare float @llvm.fmuladd.f32(float, float, float) #4
+
+attributes #0 = { nounwind "nvvm.reqntid"="128" }
+attributes #1 = { mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none) }
+attributes #2 = { convergent nocallback nounwind memory(argmem: write) }
+attributes #3 = { convergent nocallback nounwind }
+attributes #4 = { mustprogress nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+attributes #5 = { nounwind }
+
+

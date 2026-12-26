@@ -1,0 +1,290 @@
+; ModuleID = 'LLVMDialectModule'
+source_filename = "LLVMDialectModule"
+target datalayout = "e-p3:32:32-p4:32:32-p5:32:32-p6:32:32-p7:32:32-i64:64-i128:128-i256:256-v16:16-v32:32-n16:32:64"
+
+@global_smem = external addrspace(3) global [0 x i8], align 16
+
+; Function Attrs: nounwind
+define ptx_kernel void @dot_kernel(ptr addrspace(1) %0, ptr addrspace(1) %1, ptr addrspace(1) %2, ptr addrspace(1) readnone captures(none) %3, ptr addrspace(1) readnone captures(none) %4) local_unnamed_addr #0 {
+  %6 = tail call i32 @llvm.nvvm.read.ptx.sreg.tid.x()
+  %7 = icmp samesign ult i32 %6, 32
+  tail call void asm sideeffect "@$0 tcgen05.alloc.cta_group::1.sync.aligned.shared::cta.b32 [$1], 32;", "b,r"(i1 %7, ptr addrspace(3) @global_smem) #9
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  %8 = load i32, ptr addrspace(3) @global_smem, align 16
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  tail call void asm sideeffect "@$0 tcgen05.relinquish_alloc_permit.cta_group::1.sync.aligned;", "b"(i1 %7) #9
+  %9 = lshr i32 %6, 5
+  %10 = and i32 %6, 112
+  %11 = or disjoint i32 %10, 896
+  %12 = or disjoint i32 %10, 128
+  %13 = or disjoint i32 %10, 256
+  %14 = or disjoint i32 %10, 384
+  %15 = or disjoint i32 %10, 512
+  %16 = or disjoint i32 %10, 640
+  %17 = or disjoint i32 %10, 768
+  %18 = zext nneg i32 %10 to i64
+  %19 = getelementptr bfloat, ptr addrspace(1) %0, i64 %18
+  %20 = zext nneg i32 %12 to i64
+  %21 = getelementptr bfloat, ptr addrspace(1) %0, i64 %20
+  %22 = zext nneg i32 %13 to i64
+  %23 = getelementptr bfloat, ptr addrspace(1) %0, i64 %22
+  %24 = zext nneg i32 %14 to i64
+  %25 = getelementptr bfloat, ptr addrspace(1) %0, i64 %24
+  %26 = zext nneg i32 %15 to i64
+  %27 = getelementptr bfloat, ptr addrspace(1) %0, i64 %26
+  %28 = zext nneg i32 %16 to i64
+  %29 = getelementptr bfloat, ptr addrspace(1) %0, i64 %28
+  %30 = zext nneg i32 %17 to i64
+  %31 = getelementptr bfloat, ptr addrspace(1) %0, i64 %30
+  %32 = zext nneg i32 %11 to i64
+  %33 = getelementptr bfloat, ptr addrspace(1) %0, i64 %32
+  %34 = and i32 %6, 15
+  %35 = zext nneg i32 %34 to i64
+  %36 = getelementptr bfloat, ptr addrspace(1) %19, i64 %35
+  %37 = getelementptr bfloat, ptr addrspace(1) %21, i64 %35
+  %38 = getelementptr bfloat, ptr addrspace(1) %23, i64 %35
+  %39 = getelementptr bfloat, ptr addrspace(1) %25, i64 %35
+  %40 = getelementptr bfloat, ptr addrspace(1) %27, i64 %35
+  %41 = getelementptr bfloat, ptr addrspace(1) %29, i64 %35
+  %42 = getelementptr bfloat, ptr addrspace(1) %31, i64 %35
+  %43 = getelementptr bfloat, ptr addrspace(1) %33, i64 %35
+  %44 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %36) #9
+  %45 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %37) #9
+  %46 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %38) #9
+  %47 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %39) #9
+  %48 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %40) #9
+  %49 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %41) #9
+  %50 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %42) #9
+  %51 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %43) #9
+  %52 = getelementptr bfloat, ptr addrspace(1) %1, i64 %18
+  %53 = getelementptr bfloat, ptr addrspace(1) %1, i64 %20
+  %54 = getelementptr bfloat, ptr addrspace(1) %52, i64 %35
+  %55 = getelementptr bfloat, ptr addrspace(1) %53, i64 %35
+  %56 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %54) #9
+  %57 = bitcast i16 %56 to bfloat
+  %58 = tail call i16 asm sideeffect "mov.u16 $0, 0x0;\0A\09ld.global.b16 { $0 }, [ $1 + 0 ];", "=c,l"(ptr addrspace(1) %55) #9
+  %59 = bitcast i16 %58 to bfloat
+  %60 = shl nuw nsw i32 %6, 3
+  %61 = and i32 %60, 888
+  %62 = lshr exact i32 %10, 2
+  %63 = xor i32 %61, %62
+  %64 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %63
+  tail call void asm sideeffect "st.shared.v2.b16 [ $0 + 0 ], { $1, $2 };", "r,h,h"(ptr addrspace(3) %64, i16 %44, i16 %46) #9
+  %65 = getelementptr inbounds nuw i8, ptr addrspace(3) %64, i32 128
+  tail call void asm sideeffect "st.shared.v2.b16 [ $0 + 0 ], { $1, $2 };", "r,h,h"(ptr addrspace(3) nonnull %65, i16 %48, i16 %50) #9
+  %66 = xor i32 %63, 1056
+  %67 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %66
+  tail call void asm sideeffect "st.shared.v2.b16 [ $0 + 0 ], { $1, $2 };", "r,h,h"(ptr addrspace(3) nonnull %67, i16 %45, i16 %47) #9
+  %68 = getelementptr inbounds nuw i8, ptr addrspace(3) %67, i32 128
+  tail call void asm sideeffect "st.shared.v2.b16 [ $0 + 0 ], { $1, $2 };", "r,h,h"(ptr addrspace(3) nonnull %68, i16 %49, i16 %51) #9
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  %69 = insertelement <4 x i32> poison, i32 %6, i64 0
+  %70 = shufflevector <4 x i32> %69, <4 x i32> poison, <4 x i32> zeroinitializer
+  %71 = shl nuw nsw <4 x i32> %70, <i32 7, i32 2, i32 1, i32 4>
+  %72 = lshr <4 x i32> %70, <i32 7, i32 2, i32 1, i32 4>
+  %73 = shufflevector <4 x i32> %71, <4 x i32> %72, <4 x i32> <i32 0, i32 1, i32 2, i32 7>
+  %74 = and <4 x i32> %73, <i32 1792, i32 124, i32 128, i32 2>
+  %75 = tail call i32 @llvm.vector.reduce.or.v4i32(<4 x i32> %74)
+  %76 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %75
+  %77 = load bfloat, ptr addrspace(3) %76, align 2
+  %78 = xor i32 %75, 8
+  %79 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %78
+  %80 = load bfloat, ptr addrspace(3) %79, align 2
+  %81 = xor i32 %75, 16
+  %82 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %81
+  %83 = load bfloat, ptr addrspace(3) %82, align 2
+  %84 = xor i32 %75, 24
+  %85 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %84
+  %86 = load bfloat, ptr addrspace(3) %85, align 2
+  %87 = xor i32 %75, 32
+  %88 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %87
+  %89 = load bfloat, ptr addrspace(3) %88, align 2
+  %90 = xor i32 %75, 40
+  %91 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %90
+  %92 = load bfloat, ptr addrspace(3) %91, align 2
+  %93 = xor i32 %75, 48
+  %94 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %93
+  %95 = load bfloat, ptr addrspace(3) %94, align 2
+  %96 = xor i32 %75, 56
+  %97 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %96
+  %98 = load bfloat, ptr addrspace(3) %97, align 2
+  %99 = fpext bfloat %77 to float
+  %100 = fpext bfloat %80 to float
+  %101 = fpext bfloat %83 to float
+  %102 = fpext bfloat %86 to float
+  %103 = fpext bfloat %89 to float
+  %104 = fpext bfloat %92 to float
+  %105 = fpext bfloat %95 to float
+  %106 = fpext bfloat %98 to float
+  %107 = fpext bfloat %57 to float
+  %108 = fpext bfloat %59 to float
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  %109 = shl nuw nsw i32 %34, 6
+  %110 = and i32 %6, 6
+  %111 = shl nuw nsw i32 %110, 3
+  %112 = xor i32 %111, %62
+  %113 = or disjoint i32 %112, %109
+  %114 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %113
+  %115 = bitcast float %107 to <1 x i32>
+  tail call void asm sideeffect "st.shared.b32 [ $0 + 0 ], $1;", "r,r"(ptr addrspace(3) %114, <1 x i32> %115) #9
+  %116 = xor i32 %113, 32
+  %117 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %116
+  %118 = bitcast float %108 to <1 x i32>
+  tail call void asm sideeffect "st.shared.b32 [ $0 + 0 ], $1;", "r,r"(ptr addrspace(3) %117, <1 x i32> %118) #9
+  %119 = tail call i32 @llvm.nvvm.shfl.sync.idx.i32(i32 -1, i32 %9, i32 0, i32 31)
+  %120 = shl i32 %119, 21
+  %121 = and i32 %120, 6291456
+  %122 = add i32 %121, %8
+  tail call void asm sideeffect "@$0 tcgen05.st.sync.aligned.16x32bx2.x8.b32 [$1 + 0], 8, {$2, $3, $4, $5, $6, $7, $8, $9};", "b,r,r,r,r,r,r,r,r,r"(i1 true, i32 %122, float 0.000000e+00, float 0.000000e+00, float 0.000000e+00, float 0.000000e+00, float 0.000000e+00, float 0.000000e+00, float 0.000000e+00, float 0.000000e+00) #9
+  tail call void @llvm.nvvm.tcgen05.wait.st()
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  %123 = add i32 %8, 16
+  %124 = add i32 %121, %123
+  tail call void asm sideeffect "@$0 tcgen05.st.sync.aligned.16x32bx2.x8.b32 [$1 + 0], 8, {$2, $3, $4, $5, $6, $7, $8, $9};", "b,r,r,r,r,r,r,r,r,r"(i1 true, i32 %124, float %99, float %100, float %101, float %102, float %103, float %104, float %105, float %106) #9
+  tail call void @llvm.nvvm.tcgen05.wait.st()
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  tail call void @llvm.nvvm.fence.proxy.async.shared_cta()
+  %125 = icmp eq i32 %9, 0
+  %126 = tail call { i32, i1 } @llvm.nvvm.elect.sync(i32 -1)
+  %127 = extractvalue { i32, i1 } %126, 1
+  %128 = and i1 %125, %127
+  tail call void asm sideeffect "@$0 mbarrier.init.shared::cta.b64 [$1], 1;", "b,r"(i1 %128, ptr addrspace(3) getelementptr (i8, ptr addrspace(3) @global_smem, i32 1024)) #9
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  %129 = icmp eq i32 %119, 0
+  br i1 %129, label %130, label %138
+
+130:                                              ; preds = %5
+  %131 = tail call { i32, i1 } @llvm.nvvm.elect.sync(i32 -1)
+  %132 = extractvalue { i32, i1 } %131, 1
+  %133 = lshr exact i32 ptrtoint (ptr addrspace(3) @global_smem to i32), 4
+  %134 = and i32 %133, 16383
+  %135 = zext nneg i32 %134 to i64
+  %136 = or disjoint i64 %135, -9223301530671644672
+  tail call void asm sideeffect "@$5 tcgen05.mma.cta_group::1.kind::tf32 [ $0 + 0 ], [ $1 + 0 ], $2, $3, $4;", "r,r,l,r,b,b"(i32 %8, i32 %123, i64 %136, i32 67373328, i1 true, i1 %132) #9
+  %137 = add nuw nsw i64 %135, -9223301530671644670
+  tail call void asm sideeffect "@$5 tcgen05.mma.cta_group::1.kind::tf32 [ $0 + 0 ], [ $1 + 8 ], $2, $3, $4;", "r,r,l,r,b,b"(i32 %8, i32 %123, i64 %137, i32 67373328, i1 true, i1 %132) #9
+  tail call void asm sideeffect "@$0 tcgen05.commit.cta_group::1.mbarrier::arrive::one.shared::cluster.b64 [$1];", "b,r"(i1 %132, i32 ptrtoint (ptr addrspace(3) getelementptr (i8, ptr addrspace(3) @global_smem, i32 1024) to i32)) #9
+  br label %138
+
+138:                                              ; preds = %130, %5
+  %139 = shl nuw nsw i32 %6, 2
+  %140 = inttoptr i32 %8 to ptr addrspace(6)
+  tail call void asm sideeffect "\0A{\0A\09.reg .pred complete;\0A\09waitLoop:\0A\09mbarrier.try_wait.parity.shared::cta.b64 complete, [$0], $1;\0A\09@!complete bra.uni waitLoop;\0A}\0A", "r,r"(ptr addrspace(3) getelementptr (i8, ptr addrspace(3) @global_smem, i32 1024), i32 0) #9
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  %141 = tail call { i32, i1 } @llvm.nvvm.elect.sync(i32 -1)
+  %142 = extractvalue { i32, i1 } %141, 1
+  %143 = and i1 %125, %142
+  tail call void asm sideeffect "@$0 mbarrier.inval.shared::cta.b64 [$1];", "b,r"(i1 %143, ptr addrspace(3) getelementptr (i8, ptr addrspace(3) @global_smem, i32 1024)) #9
+  %144 = getelementptr float, ptr addrspace(1) %2, i64 %18
+  %145 = getelementptr float, ptr addrspace(1) %2, i64 %20
+  %146 = getelementptr float, ptr addrspace(1) %2, i64 %22
+  %147 = getelementptr float, ptr addrspace(1) %2, i64 %24
+  %148 = getelementptr float, ptr addrspace(1) %2, i64 %26
+  %149 = getelementptr float, ptr addrspace(1) %2, i64 %28
+  %150 = getelementptr float, ptr addrspace(1) %2, i64 %30
+  %151 = getelementptr float, ptr addrspace(1) %2, i64 %32
+  %152 = getelementptr float, ptr addrspace(1) %144, i64 %35
+  %153 = getelementptr float, ptr addrspace(1) %145, i64 %35
+  %154 = getelementptr float, ptr addrspace(1) %146, i64 %35
+  %155 = getelementptr float, ptr addrspace(1) %147, i64 %35
+  %156 = getelementptr float, ptr addrspace(1) %148, i64 %35
+  %157 = getelementptr float, ptr addrspace(1) %149, i64 %35
+  %158 = getelementptr float, ptr addrspace(1) %150, i64 %35
+  %159 = getelementptr float, ptr addrspace(1) %151, i64 %35
+  %160 = tail call { i32, i32, i32, i32, i32, i32, i32, i32 } asm sideeffect "tcgen05.ld.sync.aligned.16x32bx2.x8.b32 {$0, $1, $2, $3, $4, $5, $6, $7}, [$8 + 0], 8;", "=r,=r,=r,=r,=r,=r,=r,=r,r"(i32 %122) #9
+  %161 = extractvalue { i32, i32, i32, i32, i32, i32, i32, i32 } %160, 0
+  %162 = extractvalue { i32, i32, i32, i32, i32, i32, i32, i32 } %160, 1
+  %163 = extractvalue { i32, i32, i32, i32, i32, i32, i32, i32 } %160, 2
+  %164 = extractvalue { i32, i32, i32, i32, i32, i32, i32, i32 } %160, 3
+  %165 = extractvalue { i32, i32, i32, i32, i32, i32, i32, i32 } %160, 4
+  %166 = extractvalue { i32, i32, i32, i32, i32, i32, i32, i32 } %160, 5
+  %167 = extractvalue { i32, i32, i32, i32, i32, i32, i32, i32 } %160, 6
+  %168 = extractvalue { i32, i32, i32, i32, i32, i32, i32, i32 } %160, 7
+  tail call void @llvm.nvvm.tcgen05.wait.ld()
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  %169 = shl nuw nsw i32 %110, 9
+  %170 = shl nuw nsw i32 %34, 4
+  %171 = and i32 %6, 96
+  %172 = shl nuw nsw i32 %171, 3
+  %173 = and i32 %139, 64
+  %174 = or disjoint i32 %170, %172
+  %175 = xor i32 %174, %173
+  %176 = or disjoint i32 %175, %169
+  %177 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %176
+  tail call void asm sideeffect "st.shared.v4.b32 [ $0 + 0 ], { $1, $2, $3, $4 };", "r,r,r,r,r"(ptr addrspace(3) %177, i32 %161, i32 %162, i32 %163, i32 %164) #9
+  %178 = xor i32 %176, 32
+  %179 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %178
+  tail call void asm sideeffect "st.shared.v4.b32 [ $0 + 0 ], { $1, $2, $3, $4 };", "r,r,r,r,r"(ptr addrspace(3) %179, i32 %165, i32 %166, i32 %167, i32 %168) #9
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  %180 = shl nuw nsw i32 %6, 5
+  %181 = and i32 %180, 3168
+  %182 = shl nuw nsw i32 %6, 4
+  %183 = and i32 %182, 384
+  %184 = and i32 %139, 16
+  %185 = or disjoint i32 %181, %183
+  %186 = xor i32 %185, %171
+  %187 = getelementptr inbounds nuw i8, ptr addrspace(3) @global_smem, i32 %184
+  %188 = getelementptr inbounds nuw i8, ptr addrspace(3) %187, i32 %186
+  %189 = tail call { i32, i32, i32, i32 } @llvm.nvvm.ldmatrix.sync.aligned.m8n8.x4.b16.p3(ptr addrspace(3) %188)
+  %190 = extractvalue { i32, i32, i32, i32 } %189, 0
+  %191 = extractvalue { i32, i32, i32, i32 } %189, 1
+  %192 = extractvalue { i32, i32, i32, i32 } %189, 2
+  %193 = extractvalue { i32, i32, i32, i32 } %189, 3
+  %194 = getelementptr inbounds nuw i8, ptr addrspace(3) %188, i32 512
+  %195 = tail call { i32, i32, i32, i32 } @llvm.nvvm.ldmatrix.sync.aligned.m8n8.x4.b16.p3(ptr addrspace(3) nonnull %194)
+  %196 = extractvalue { i32, i32, i32, i32 } %195, 0
+  %197 = extractvalue { i32, i32, i32, i32 } %195, 1
+  %198 = extractvalue { i32, i32, i32, i32 } %195, 2
+  %199 = extractvalue { i32, i32, i32, i32 } %195, 3
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %190, ptr addrspace(1) %152) #9
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %191, ptr addrspace(1) %153) #9
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %192, ptr addrspace(1) %154) #9
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %193, ptr addrspace(1) %155) #9
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %196, ptr addrspace(1) %156) #9
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %197, ptr addrspace(1) %157) #9
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %198, ptr addrspace(1) %158) #9
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %199, ptr addrspace(1) %159) #9
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0)
+  tail call void asm sideeffect "@$0 tcgen05.dealloc.cta_group::1.sync.aligned.b32 $1, 32;", "b,r"(i1 %7, ptr addrspace(6) %140) #9
+  ret void
+}
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none)
+declare noundef range(i32 0, 1024) i32 @llvm.nvvm.read.ptx.sreg.tid.x() #1
+
+; Function Attrs: convergent nocallback nounwind
+declare void @llvm.nvvm.barrier.cta.sync.aligned.all(i32) #2
+
+; Function Attrs: convergent nocallback nounwind memory(inaccessiblemem: readwrite)
+declare i32 @llvm.nvvm.shfl.sync.idx.i32(i32, i32, i32, i32) #3
+
+; Function Attrs: convergent nounwind memory(inaccessiblemem: readwrite)
+declare void @llvm.nvvm.tcgen05.wait.st() #4
+
+; Function Attrs: nocallback nounwind
+declare void @llvm.nvvm.fence.proxy.async.shared_cta() #5
+
+; Function Attrs: convergent mustprogress nocallback nofree nosync nounwind willreturn memory(inaccessiblemem: readwrite)
+declare { i32, i1 } @llvm.nvvm.elect.sync(i32) #6
+
+; Function Attrs: convergent nounwind memory(inaccessiblemem: readwrite)
+declare void @llvm.nvvm.tcgen05.wait.ld() #4
+
+; Function Attrs: convergent nocallback nofree nounwind memory(argmem: read)
+declare { i32, i32, i32, i32 } @llvm.nvvm.ldmatrix.sync.aligned.m8n8.x4.b16.p3(ptr addrspace(3) readonly captures(none)) #7
+
+; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
+declare i32 @llvm.vector.reduce.or.v4i32(<4 x i32>) #8
+
+attributes #0 = { nounwind "nvvm.reqntid"="128" }
+attributes #1 = { mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none) }
+attributes #2 = { convergent nocallback nounwind }
+attributes #3 = { convergent nocallback nounwind memory(inaccessiblemem: readwrite) }
+attributes #4 = { convergent nounwind memory(inaccessiblemem: readwrite) }
+attributes #5 = { nocallback nounwind }
+attributes #6 = { convergent mustprogress nocallback nofree nosync nounwind willreturn memory(inaccessiblemem: readwrite) }
+attributes #7 = { convergent nocallback nofree nounwind memory(argmem: read) }
+attributes #8 = { nocallback nofree nosync nounwind speculatable willreturn memory(none) }
+attributes #9 = { nounwind }
+
+

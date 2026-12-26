@@ -1,0 +1,21 @@
+module @jit__lambda attributes {mhlo.num_partitions = 1 : i32, mhlo.num_replicas = 1 : i32} {
+  sdy.mesh @empty_mesh = <[]> {stablehlo.mesh = {axes = []}}
+  sdy.mesh @mesh = <["x"=1]> {stablehlo.mesh = {axes = [{name = "x", size = 1 : i64}]}}
+  func.func public @main(%arg0: tensor<64x256xf32> {sdy.sharding = #sdy.sharding<@empty_mesh, [{}, {}]>}) -> (tensor<64x256xf32> {jax.result_info = "result", sdy.sharding = #sdy.sharding<@mesh, [{}, {}]>}) {
+    %cst = stablehlo.constant dense<1.66665649> : tensor<f32>
+    %0 = sdy.sharding_constraint %arg0 <@mesh, [{}, {}]> : tensor<64x256xf32>
+    %1 = stablehlo.broadcast_in_dim %cst, dims = [] : (tensor<f32>) -> tensor<64x256xf32>
+    %2 = sdy.sharding_constraint %1 <@mesh, [{}, {}]> : tensor<64x256xf32>
+    %3 = stablehlo.multiply %0, %2 : tensor<64x256xf32>
+    %4 = sdy.sharding_constraint %3 <@mesh, [{}, {}]> : tensor<64x256xf32>
+    %cst_0 = stablehlo.constant dense<1.01062988E-5> : tensor<f32>
+    %5 = sdy.sharding_constraint %arg0 <@mesh, [{}, {}]> : tensor<64x256xf32>
+    %6 = stablehlo.broadcast_in_dim %cst_0, dims = [] : (tensor<f32>) -> tensor<64x256xf32>
+    %7 = sdy.sharding_constraint %6 <@mesh, [{}, {}]> : tensor<64x256xf32>
+    %8 = stablehlo.multiply %5, %7 : tensor<64x256xf32>
+    %9 = sdy.sharding_constraint %8 <@mesh, [{}, {}]> : tensor<64x256xf32>
+    %10 = stablehlo.add %4, %9 : tensor<64x256xf32>
+    %11 = sdy.sharding_constraint %10 <@mesh, [{}, {}]> : tensor<64x256xf32>
+    return %11 : tensor<64x256xf32>
+  }
+}

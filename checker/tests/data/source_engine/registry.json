@@ -1,0 +1,350 @@
+{
+ "engine_commit": "sample",
+ "scope": [
+  "srt/layers/*",
+  "srt/ops/*",
+  "srt/models/*",
+  "kernels/*"
+ ],
+ "assumptions": {
+  "seeded": "every request carries a seed",
+  "text_only": "no image input"
+ },
+ "guards": {
+  "stock": {
+   "file": "srt/layers/linear.py",
+   "func": "Linear.forward",
+   "line": 15,
+   "code": "_ENABLED",
+   "value": true,
+   "by": "path"
+  },
+  "stock_reduce": {
+   "file": "srt/layers/linear.py",
+   "func": "RowParallelLinear.forward",
+   "line": 26,
+   "code": "_ENABLED",
+   "value": true,
+   "by": "path"
+  },
+  "stock_matmul": {
+   "file": "srt/layers/linear.py",
+   "func": "unquantized",
+   "line": 37,
+   "code": "_ENABLED",
+   "value": true,
+   "by": "callers"
+  },
+  "no_cuda_gemm": {
+   "file": "srt/layers/linear.py",
+   "func": "Linear.forward",
+   "line": 16,
+   "code": "cuda_gemm.ON",
+   "value": false,
+   "by": "callers"
+  },
+  "seeded": {
+   "file": "srt/layers/sampler.py",
+   "func": "sample",
+   "line": 5,
+   "code": "seed is None",
+   "value": false,
+   "by": "reviewed",
+   "fingerprint": "2196cc5463f5f552",
+   "assume": [
+    "seeded"
+   ]
+  }
+ },
+ "outside": [
+  {
+   "file": "srt/vision.py",
+   "func": "encode",
+   "reason": "image encoder",
+   "assume": "text_only",
+   "callers": [
+    "srt/models/tiny.py:TinyModel.forward"
+   ]
+  }
+ ],
+ "files": [
+  {
+   "file": "kernels/unused.py",
+   "sites": 4,
+   "fingerprint": "fb4dfd6d6ba5cb3d",
+   "disposition": "not_in_path",
+   "reason": "nothing calls it"
+  }
+ ],
+ "kernels": [
+  {
+   "name": "_dot_kernel",
+   "file": "srt/ops/kernels.py",
+   "lang": "triton",
+   "launch_sites": [
+    {
+     "file": "srt/ops/kernels.py",
+     "func": "matmul",
+     "fingerprint": "fc63f71d72ef2ebc"
+    }
+   ],
+   "plan_op": "linear",
+   "tier": [
+    "xv",
+    "family"
+   ],
+   "arch": [
+    "nvidia",
+    "amd"
+   ],
+   "attrs": {
+    "pdl": false,
+    "fp_fusion": true
+   },
+   "evidence": {
+    "op_test": null,
+    "status": "registry"
+   },
+   "fingerprint": "b9a4fe0b8f3fdfe4"
+  },
+  {
+   "name": "_norm_kernel",
+   "file": "srt/ops/kernels.py",
+   "lang": "triton",
+   "launch_sites": [
+    {
+     "file": "srt/ops/kernels.py",
+     "func": "rms_norm",
+     "fingerprint": "0ac39d54768514fd"
+    }
+   ],
+   "plan_op": "rmsnorm",
+   "tier": [
+    "xv",
+    "family"
+   ],
+   "arch": [
+    "nvidia",
+    "amd"
+   ],
+   "attrs": {
+    "pdl": false,
+    "fp_fusion": true
+   },
+   "evidence": {
+    "op_test": null,
+    "status": "registry"
+   },
+   "fingerprint": "a8fb02fdcba7d4c3"
+  },
+  {
+   "name": "_add_kernel",
+   "file": "srt/ops/tree_sum.py",
+   "lang": "triton",
+   "launch_sites": [
+    {
+     "file": "srt/ops/tree_sum.py",
+     "func": "tree_all_reduce",
+     "fingerprint": "2499daae09442dee"
+    }
+   ],
+   "plan_op": "all_reduce_tree",
+   "tier": [
+    "xv",
+    "family"
+   ],
+   "arch": [
+    "nvidia",
+    "amd"
+   ],
+   "attrs": {
+    "pdl": false,
+    "fp_fusion": true
+   },
+   "evidence": {
+    "op_test": null,
+    "status": "registry"
+   },
+   "fingerprint": "67353bf913f5ae68"
+  },
+  {
+   "name": "gemm_kernel",
+   "file": "srt/ops/cuda_gemm.py",
+   "lang": "cuda",
+   "launch_sites": [
+    {
+     "file": "srt/ops/cuda_gemm.py",
+     "func": "gemm",
+     "fingerprint": "b6366c6b145cf403"
+    }
+   ],
+   "plan_op": "linear",
+   "tier": [
+    "xv"
+   ],
+   "arch": [
+    "sm90"
+   ],
+   "attrs": {
+    "pdl": false
+   },
+   "evidence": {
+    "op_test": null,
+    "status": "registry"
+   },
+   "fingerprint": "061d6833316bdd51",
+   "entry": [
+    "run_gemm"
+   ]
+  }
+ ],
+ "torch_sites": [
+  {
+   "file": "srt/layers/linear.py",
+   "func": "Linear.forward",
+   "call": "torch.nn.functional.linear",
+   "n": 0,
+   "fingerprint": "3de651844ddce0d5",
+   "tier": [
+    "xv",
+    "family"
+   ],
+   "disposition": "bypassed",
+   "guard": "stock"
+  },
+  {
+   "file": "srt/layers/linear.py",
+   "func": "RowParallelLinear.forward",
+   "call": "tree_all_reduce",
+   "n": 0,
+   "fingerprint": "d575621264e3888a",
+   "tier": [
+    "xv",
+    "family"
+   ],
+   "disposition": "plan_op",
+   "plan_op": "all_reduce_tree",
+   "reason": "sum over the ranks in rank order"
+  },
+  {
+   "file": "srt/layers/linear.py",
+   "func": "RowParallelLinear.forward",
+   "call": "torch.distributed.all_reduce",
+   "n": 0,
+   "fingerprint": "d575621264e3888a",
+   "tier": [
+    "xv",
+    "family"
+   ],
+   "disposition": "bypassed",
+   "guard": "stock_reduce"
+  },
+  {
+   "file": "srt/layers/linear.py",
+   "func": "stock_matmul",
+   "call": "torch.matmul",
+   "n": 0,
+   "fingerprint": "16bc0802a9a9d43c",
+   "tier": [
+    "xv",
+    "family"
+   ],
+   "disposition": "bypassed",
+   "guard": "stock_matmul"
+  },
+  {
+   "file": "srt/layers/sampler.py",
+   "func": "sample",
+   "call": "torch.multinomial",
+   "n": 0,
+   "fingerprint": "2196cc5463f5f552",
+   "tier": [
+    "xv",
+    "family"
+   ],
+   "disposition": "bypassed",
+   "guard": "seeded"
+  },
+  {
+   "file": "srt/layers/sampler.py",
+   "func": "sample",
+   "call": "torch.argmax",
+   "n": 0,
+   "fingerprint": "2196cc5463f5f552",
+   "tier": [
+    "xv",
+    "family"
+   ],
+   "disposition": "exact",
+   "reason": "chooses a position; no rounding"
+  },
+  {
+   "file": "srt/models/tiny.py",
+   "func": "TinyModel.forward",
+   "call": "arith?",
+   "n": 0,
+   "fingerprint": "6cd2b440225ec671",
+   "tier": [
+    "xv",
+    "family"
+   ],
+   "disposition": "exact",
+   "reason": "positions are integers"
+  },
+  {
+   "file": "srt/ops/cuda_gemm.py",
+   "func": "_library",
+   "call": "CDLL",
+   "n": 0,
+   "fingerprint": "65dad664030ce053",
+   "tier": [
+    "xv",
+    "family"
+   ],
+   "disposition": "exact",
+   "reason": "loads a compiled kernel"
+  },
+  {
+   "file": "srt/ops/cuda_gemm.py",
+   "func": "gemm",
+   "call": "launch C:run_gemm",
+   "n": 0,
+   "fingerprint": "b6366c6b145cf403",
+   "tier": [
+    "xv"
+   ],
+   "arch": [
+    "sm80",
+    "other",
+    "amd"
+   ],
+   "disposition": "bypassed",
+   "guard": "no_cuda_gemm"
+  },
+  {
+   "file": "srt/ops/cuda_gemm.py",
+   "func": "gemm",
+   "call": "launch C:run_gemm",
+   "n": 0,
+   "fingerprint": "b6366c6b145cf403",
+   "tier": [
+    "family"
+   ],
+   "disposition": "bypassed",
+   "guard": "no_cuda_gemm"
+  },
+  {
+   "file": "srt/ops/kernels.py",
+   "func": "_half",
+   "call": "arith?",
+   "n": 0,
+   "fingerprint": "7fab4526cadc106d",
+   "tier": [
+    "xv",
+    "family"
+   ],
+   "disposition": "exact",
+   "reason": "part of _dot_kernel, whose fingerprint covers it"
+  }
+ ]
+}

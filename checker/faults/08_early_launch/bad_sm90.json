@@ -1,0 +1,1 @@
+{"name": "pdl_kernel", "num_warps": 4, "enable_fp_fusion": false, "launch_pdl": true}

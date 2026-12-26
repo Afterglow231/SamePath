@@ -1,0 +1,12 @@
+# TPU VM. On a machine without a TPU install jax==0.12.1 instead of jax[tpu]==0.12.1
+jax[tpu]==0.12.1
+libtpu==0.0.53.3
+ml_dtypes==0.7.0
+numpy==2.5.5
+safetensors==0.8.0
+huggingface_hub
+
+# optional
+# torch          converts the EAGLE-3 draft model (samepath_tpu.eagle3)
+# transformers   generate.py --text
+# pytest         tests/cpu and tests/weights

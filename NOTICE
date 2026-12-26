@@ -1,0 +1,13 @@
+SamePath
+Copyright 2026 the SamePath authors
+
+SamePath includes modified portions of SGLang 0.5.21 (SGLang contributors)
+and code or fixtures derived from vLLM, LightLLM, FlashInfer, Thinking
+Machines Lab batch_invariant_ops, flash-linear-attention, causal-conv1d
+and Triton. Original file notices identify additional contributors.
+
+The verification prompts contain tokenized excerpts from OpenAI GSM8K
+and HumanEval. See verify/prompts/LICENSE.
+
+See THIRD_PARTY_NOTICES.md for the component map, credits and license terms.
+The Apache License 2.0 for SamePath is included in LICENSE.

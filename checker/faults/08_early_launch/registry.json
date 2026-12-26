@@ -1,0 +1,36 @@
+{
+ "engine": "sample",
+ "kernels": [
+  {
+   "name": "matmul_kernel_persistent",
+   "file": "srt/batch_invariant_ops/batch_invariant_ops.py",
+   "lang": "triton",
+   "launch_sites": [
+    {
+     "file": "srt/batch_invariant_ops/batch_invariant_ops.py",
+     "func": "bim_matmul",
+     "fingerprint": "9259178acc83445f"
+    }
+   ],
+   "plan_op": "linear",
+   "tier": [
+    "family"
+   ],
+   "arch": [
+    "sm90",
+    "sm100"
+   ],
+   "attrs": {
+    "pdl": false,
+    "fp_fusion": true
+   },
+   "evidence": {
+    "op_test": null,
+    "status": "registry"
+   },
+   "fingerprint": "0170f3f59fb3bfb4"
+  }
+ ],
+ "torch_sites": [],
+ "pdl_gates": {}
+}

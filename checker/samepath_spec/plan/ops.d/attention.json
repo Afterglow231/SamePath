@@ -1,0 +1,1009 @@
+[
+ {
+  "op": "rope_table",
+  "tier": "xv",
+  "title": "Table of cos and sin, computed once on the host",
+  "version": "xv-1",
+  "inputs": [
+   {
+    "name": "n",
+    "dtype": "int64",
+    "shape": []
+   },
+   {
+    "name": "dim",
+    "dtype": "int64",
+    "shape": []
+   },
+   {
+    "name": "theta",
+    "dtype": "fp64",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "table",
+    "dtype": "fp32",
+    "shape": [
+     "n",
+     "dim"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "f_i = 1 / theta^(2 i / dim)",
+    "dtype": "fp64",
+    "round": "host_libm",
+    "note": "Gemma 4 full attention: exponent 2 i / D for the turning pairs, f = 0 for the rest"
+   },
+   {
+    "do": "angle = position * f_i, position = 0 .. n - 1",
+    "dtype": "fp64",
+    "round": "rn_fp64"
+   },
+   {
+    "do": "cos(angle), sin(angle)",
+    "dtype": "fp64",
+    "round": "host_libm"
+   },
+   {
+    "do": "table = [cos | sin]",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "limits": [
+   "RoPE uses host FP64 pow, cos and sin. Record the host library or table digest.",
+   "Gemma 4 reads row position + 1"
+  ],
+  "graph_rules": [
+   "rope_table",
+   "rope_table_rounding"
+  ],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:rope_table",
+  "source": [
+   "srt/layers/rotary_embedding/base.py:RotaryEmbedding._compute_cos_sin_cache"
+  ]
+ },
+ {
+  "op": "rope",
+  "tier": "xv",
+  "title": "Rotary embedding: the two halves of a head are turned against each other",
+  "version": "xv-1",
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HQ",
+     "D"
+    ]
+   },
+   {
+    "name": "pos",
+    "dtype": "int32",
+    "shape": [
+     "T"
+    ]
+   },
+   {
+    "name": "table",
+    "dtype": "fp32",
+    "shape": [
+     "P",
+     "D"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HQ",
+     "D"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "a = x2 * sin",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y1 = fma(x1, cos, -a)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "b = x1 * sin",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y2 = fma(x2, cos, b)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "columns past the rotary part are copied",
+    "dtype": "bf16",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [
+   "rope_apply"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction",
+   "no_ftz"
+  ],
+  "ref": "samepath_spec.ref.ops:rope",
+  "source": [
+   "srt/batch_invariant_ops/xv_kernels.py:_xv_rope_kernel"
+  ]
+ },
+ {
+  "op": "qk_norm_rope",
+  "tier": "xv",
+  "title": "RMS norm of every query and key head, then rotary embedding",
+  "version": "xv-1",
+  "uses": [
+   "fn_sum",
+   "fn_rsqrt"
+  ],
+  "inputs": [
+   {
+    "name": "q",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HQ",
+     "D"
+    ]
+   },
+   {
+    "name": "k",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HK",
+     "D"
+    ]
+   },
+   {
+    "name": "wq",
+    "dtype": "bf16",
+    "shape": [
+     "D"
+    ]
+   },
+   {
+    "name": "wk",
+    "dtype": "bf16",
+    "shape": [
+     "D"
+    ]
+   },
+   {
+    "name": "pos",
+    "dtype": "int32",
+    "shape": [
+     "T"
+    ]
+   },
+   {
+    "name": "table",
+    "dtype": "fp32",
+    "shape": [
+     "P",
+     "D"
+    ]
+   },
+   {
+    "name": "eps",
+    "dtype": "fp32",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "q",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HQ",
+     "D"
+    ]
+   },
+   {
+    "name": "k",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HK",
+     "D"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "norm of every head as in rmsnorm with N = D",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sum",
+     "fn_rsqrt"
+    ]
+   },
+   {
+    "do": "rounded before the rotation",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "a = x2 * sin",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y1 = fma(x1, cos, -a)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "b = x1 * sin",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y2 = fma(x2, cos, b)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_fixed_point",
+   "fraction_bits": 42,
+   "scale": "from the largest term of the head",
+   "accumulator": "int64",
+   "over": "D"
+  },
+  "graph_rules": [
+   "qk_norm_pattern",
+   "rope_apply"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction",
+   "no_ftz"
+  ],
+  "ref": "samepath_spec.ref.ops:qk_norm_rope",
+  "source": [
+   "kernels/ops/attention/fused_qk_rmsnorm_rope_gate.py:_fused_qk_rmsnorm_rope_gate_kernel",
+   "srt/batch_invariant_ops/xv_kernels.py:_xv_rmsnorm_kernel",
+   "srt/batch_invariant_ops/xv_kernels.py:_xv_rope_kernel"
+  ]
+ },
+ {
+  "op": "attention",
+  "tier": "xv",
+  "title": "Softmax attention over the KV cache with fixed segments of keys",
+  "version": "xv-1",
+  "params": {
+   "segment": 512,
+   "tile": 64,
+   "tile_when_head_is_512": 32,
+   "log2_e": 1.4426950408889634
+  },
+  "uses": [
+   "fn_exp2",
+   "fn_div",
+   "fn_log2"
+  ],
+  "inputs": [
+   {
+    "name": "q",
+    "dtype": "bf16",
+    "shape": [
+     "Q",
+     "HQ",
+     "D"
+    ]
+   },
+   {
+    "name": "k",
+    "dtype": "bf16",
+    "shape": [
+     "L",
+     "HK",
+     "D"
+    ]
+   },
+   {
+    "name": "v",
+    "dtype": "bf16",
+    "shape": [
+     "L",
+     "HK",
+     "D"
+    ]
+   },
+   {
+    "name": "pos",
+    "dtype": "int32",
+    "shape": [
+     "Q"
+    ]
+   },
+   {
+    "name": "scale",
+    "dtype": "fp32",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "Q",
+     "HQ",
+     "D"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "c = fp32(scale * log2 e), formed once in fp64",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "scale = 1 / sqrt(D) for Qwen3, 1 for Gemma 4"
+   },
+   {
+    "do": "score(key) = chain over the head dimension d = 0, 1, ...: s = fma(q_d, k_d, s), from s = 0",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "the product of two bf16 numbers is exact"
+   },
+   {
+    "do": "score = s * c; -infinity for a key after the query, or before its sliding window",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "per tile, in order: m' = max(m, scores of the tile), m = -infinity at the start of a segment",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "alpha = exp2(m - m')",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp2"
+    ]
+   },
+   {
+    "do": "p(key) = exp2(score - m')",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp2"
+    ]
+   },
+   {
+    "do": "p rounded",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "l = l * alpha, then l = l + p(key), keys in order",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "acc = acc * alpha, then acc = fma(p(key), v, acc), keys in order",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "end of the segment: o = acc / l",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_div"
+    ]
+   },
+   {
+    "do": "lse = m + log2(l)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_log2"
+    ]
+   },
+   {
+    "do": "segments are merged left to right: n = max(E, lse), a = exp2(E - n), b = exp2(lse - n)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp2"
+    ]
+   },
+   {
+    "do": "acc = acc * a + b * o; e = e * a + b",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "two multiplications and one addition, each rounded: no fma"
+   },
+   {
+    "do": "E = n",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "y = acc / e",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_div"
+    ]
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "fma_chain",
+   "order": "head dimension increasing for a score; keys increasing inside a segment",
+   "over": "D, then keys",
+   "then": {
+    "kind": "fixed_tree",
+    "tree": "segments left to right",
+    "leaves": "ceil(keys / 512)",
+    "dtype": "fp32"
+   }
+  },
+  "limits": [
+   "keys are cut into segments [512 j, 512 (j + 1)) and tiles of 64 (32 when D = 512) by absolute position; prefill, decode and verification use the same cuts",
+   "defined while every score is finite"
+  ],
+  "graph_rules": [
+   "attention_core"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction",
+   "no_approx_math"
+  ],
+  "ref": "samepath_spec.ref.ops:attention",
+  "source": [
+   "srt/layers/attention/det_canon_attention.py:_segment",
+   "srt/layers/attention/det_canon_attention.py:_merge",
+   "srt/layers/attention/det_canon_attention.py:_split_kernel",
+   "srt/layers/attention/det_canon_attention.py:_merge_kernel",
+   "srt/layers/attention/det_canon_attention.py:_fused_kernel",
+   "srt/layers/attention/det_canon_attention.py:n_t_for",
+   "srt/batch_invariant_ops/xv_attn_hip.hip:xv_exp2"
+  ]
+ },
+ {
+  "op": "attention",
+  "tier": "family",
+  "title": "Softmax attention with the same segments, on bf16 tensor cores",
+  "version": "family-1",
+  "params": {
+   "segment": 512,
+   "tile": 64,
+   "tile_when_head_is_512": 32,
+   "log2_e": 1.4426950408889634
+  },
+  "inputs": [
+   {
+    "name": "q",
+    "dtype": "bf16",
+    "shape": [
+     "Q",
+     "HQ",
+     "D"
+    ]
+   },
+   {
+    "name": "k",
+    "dtype": "bf16",
+    "shape": [
+     "L",
+     "HK",
+     "D"
+    ]
+   },
+   {
+    "name": "v",
+    "dtype": "bf16",
+    "shape": [
+     "L",
+     "HK",
+     "D"
+    ]
+   },
+   {
+    "name": "pos",
+    "dtype": "int32",
+    "shape": [
+     "Q"
+    ]
+   },
+   {
+    "name": "scale",
+    "dtype": "fp32",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "Q",
+     "HQ",
+     "D"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "c = fp32(scale * log2 e), formed once in fp64",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "scale = 1 / sqrt(D) for Qwen3, 1 for Gemma 4"
+   },
+   {
+    "do": "score(key) = dot(q, k) on the tensor core",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "score = s * c; -infinity for a key after the query, or before its sliding window",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "per tile, in order: m' = max(m, scores of the tile), m = -infinity at the start of a segment",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "alpha = exp2(m - m')",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "p(key) = exp2(score - m')",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "p rounded",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "l = dot(p, 1, l * alpha), keys in order",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "acc = dot(p, v, acc * alpha), keys in order",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "end of the segment: o = acc / l",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "lse = m + log2(l)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "segments are merged left to right: n = max(E, lse), a = exp2(E - n), b = exp2(lse - n)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "acc = acc * a + b * o; e = e * a + b",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "two multiplications and one addition, each rounded: no fma"
+   },
+   {
+    "do": "E = n",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "y = acc / e",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "hardware_chain",
+   "group": 64,
+   "order": "tiles of 64 keys (32 when D = 512) in increasing position",
+   "over": "D, then keys",
+   "then": {
+    "kind": "fixed_tree",
+    "tree": "segments left to right",
+    "leaves": "ceil(keys / 512)",
+    "dtype": "fp32"
+   }
+  },
+  "limits": [
+   "keys are cut into segments [512 j, 512 (j + 1)) and tiles of 64 (32 when D = 512) by absolute position; prefill, decode and verification use the same cuts",
+   "the same bits only among GPUs whose tensor cores, exp2, log2 and division round alike"
+  ],
+  "graph_rules": [
+   "attention_core"
+  ],
+  "compiled_rules": [
+   "bf16_tensor_core_only",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "tensor cores and approximate exp2 / log2 / division are not documented by the vendor",
+  "source": [
+   "srt/layers/attention/det_canon_attention.py:_segment",
+   "srt/layers/attention/det_canon_attention.py:_merge",
+   "srt/layers/attention/det_canon_attention.py:_hw_exp2",
+   "srt/layers/attention/det_canon_attention.py:_hw_log2",
+   "srt/layers/attention/det_canon_attention.py:_hw_div"
+  ]
+ },
+ {
+  "op": "rope_table",
+  "tier": "family",
+  "title": "Table of cos and sin in fp32, computed once on the GPU when the server starts",
+  "version": "family-1",
+  "inputs": [
+   {
+    "name": "n",
+    "dtype": "int64",
+    "shape": []
+   },
+   {
+    "name": "dim",
+    "dtype": "int64",
+    "shape": []
+   },
+   {
+    "name": "theta",
+    "dtype": "fp64",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "table",
+    "dtype": "fp32",
+    "shape": [
+     "n",
+     "dim"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "f_i = 1 / theta^(2 i / dim)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "function of the GPU library: its last bits belong to the GPU family"
+   },
+   {
+    "do": "angle = position * f_i, position = 0 .. n - 1",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "cos(angle), sin(angle)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "function of the GPU library: its last bits belong to the GPU family"
+   },
+   {
+    "do": "table = [cos | sin]",
+    "dtype": "fp32",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "limits": [
+   "PyTorch library operation. Validate with output fixtures."
+  ],
+  "graph_rules": [
+   "rope_table",
+   "rope_table_rounding"
+  ],
+  "compiled_rules": [],
+  "ref": null,
+  "ref_note": "pow, cos and sin of the GPU library",
+  "source": [
+   "srt/layers/rotary_embedding/base.py:RotaryEmbedding._compute_inv_freq",
+   "srt/layers/rotary_embedding/base.py:RotaryEmbedding._compute_cos_sin_cache"
+  ]
+ },
+ {
+  "op": "rope",
+  "tier": "family",
+  "title": "Rotary embedding: the two halves of a head are turned against each other",
+  "version": "family-1",
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HQ",
+     "D"
+    ]
+   },
+   {
+    "name": "pos",
+    "dtype": "int32",
+    "shape": [
+     "T"
+    ]
+   },
+   {
+    "name": "table",
+    "dtype": "fp32",
+    "shape": [
+     "P",
+     "D"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HQ",
+     "D"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "y1 = x1 * cos - x2 * sin",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "two products and one subtraction; the compiler decides which of them become an fma"
+   },
+   {
+    "do": "y2 = x2 * cos + x1 * sin",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "as above"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "columns past the rotary part are copied",
+    "dtype": "bf16",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [
+   "rope_apply"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "the source does not say which products are fused with the addition; the compiler of one GPU generation decides",
+  "source": [
+   "kernels/ops/attention/rope.py:apply_rope_with_cos_sin_cache_inplace",
+   "kernels/ops/attention/fused_qk_rmsnorm_rope_gate.py:_fused_qk_rmsnorm_rope_gate_kernel"
+  ]
+ },
+ {
+  "op": "qk_norm_rope",
+  "tier": "family",
+  "title": "RMS norm of every query and key head, then rotary embedding: one kernel for Qwen3.6, two for Qwen3",
+  "version": "family-1",
+  "inputs": [
+   {
+    "name": "q",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HQ",
+     "D"
+    ]
+   },
+   {
+    "name": "k",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HK",
+     "D"
+    ]
+   },
+   {
+    "name": "wq",
+    "dtype": "bf16",
+    "shape": [
+     "D"
+    ]
+   },
+   {
+    "name": "wk",
+    "dtype": "bf16",
+    "shape": [
+     "D"
+    ]
+   },
+   {
+    "name": "pos",
+    "dtype": "int32",
+    "shape": [
+     "T"
+    ]
+   },
+   {
+    "name": "table",
+    "dtype": "fp32",
+    "shape": [
+     "P",
+     "D"
+    ]
+   },
+   {
+    "name": "eps",
+    "dtype": "fp32",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "q",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HQ",
+     "D"
+    ]
+   },
+   {
+    "name": "k",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HK",
+     "D"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "p_d = x_d * x_d; v = sum(p) / D, a tree that the compiler builds",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "r = rsqrt(v + eps)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "NVIDIA's approximate reciprocal square root"
+   },
+   {
+    "do": "(x * r) * w",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "rounded before the rotation",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "y1 = x1 * cos - x2 * sin",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "two products and one subtraction; the compiler decides which of them become an fma"
+   },
+   {
+    "do": "y2 = x2 * cos + x1 * sin",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "as above"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "compiler_tree",
+   "order": "one block over the values of a head; the tree follows from the launch configuration",
+   "over": "D"
+  },
+  "graph_rules": [
+   "qk_norm_pattern",
+   "rope_apply"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "compiler tree, approximate reciprocal square root, and fma chosen by the compiler",
+  "source": [
+   "kernels/ops/attention/fused_qk_rmsnorm_rope_gate.py:_fused_qk_rmsnorm_rope_gate_kernel",
+   "srt/batch_invariant_ops/batch_invariant_ops.py:mean_kernel",
+   "kernels/ops/attention/rope.py:apply_rope_with_cos_sin_cache_inplace"
+  ]
+ }
+]

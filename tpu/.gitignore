@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+tests/reference/libxvref.so
+tests/proofs/exp2
+tests/proofs/rcp
+tests/proofs/silu
+tests/proofs/gelu
+tests/proofs/gemm_term

@@ -1,0 +1,1374 @@
+[
+ {
+  "op": "gdn_inproj",
+  "tier": "xv",
+  "title": "Input projections of a Gated DeltaNet layer: the rows of q, k, v, z in one linear layer and the rows of b, a in another",
+  "version": "xv-1",
+  "applies_to": "Gated DeltaNet layers: Qwen3.5 / 3.6 MoE",
+  "params": {
+   "block": 128,
+   "digit_bits": 21,
+   "tiny_exponent": -64
+  },
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "H"
+    ]
+   },
+   {
+    "name": "w_qkvz",
+    "dtype": "bf16",
+    "shape": [
+     "8192 + 4096",
+     "H"
+    ]
+   },
+   {
+    "name": "w_ba",
+    "dtype": "bf16",
+    "shape": [
+     "2 HV",
+     "H"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "qkv",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "(2 HK + HV) 128"
+    ]
+   },
+   {
+    "name": "z",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV 128"
+    ]
+   },
+   {
+    "name": "b",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   },
+   {
+    "name": "a",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "cut x and every weight row into blocks of 128 columns; e = floor(log2(largest magnitude of the block)); a weight block with largest magnitude below 2^-64 counts as zero",
+    "dtype": "int32",
+    "round": "exact"
+   },
+   {
+    "do": "q = v * 2^(21 - e), to an integer; lo = the lowest balanced base-256 digit of q",
+    "dtype": "int32",
+    "round": "trunc"
+   },
+   {
+    "do": "per block: sum over 128 columns of (q_x * q_w - lo_x * lo_w), exact in integers",
+    "dtype": "int64",
+    "round": "exact"
+   },
+   {
+    "do": "the block sum to fp32",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "times 2^(e_x + e_w - 42)",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "add the block terms in increasing K, starting from +0",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "round to bf16; split the columns into q k v | z and b | a",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_int",
+   "group": 128,
+   "then": {
+    "kind": "fma_chain",
+    "order": "block terms added in increasing K; every term is exact, so add and fma agree"
+   }
+  },
+  "limits": [
+   "the same arithmetic as the operator linear; an own entry because its weights are stacked"
+  ],
+  "graph_rules": [
+   "gdn_inproj"
+  ],
+  "compiled_rules": [
+   "no_float_tensor_core",
+   "no_implicit_contraction",
+   "no_ftz"
+  ],
+  "ref": "samepath_spec.ref.gdn:gdn_inproj",
+  "source": [
+   "srt/batch_invariant_ops/xa_bal8.py:bal8_matmul",
+   "srt/batch_invariant_ops/xa_bal8.py:_flush_tiny",
+   "srt/batch_invariant_ops/xa_bal8.py:_bal_slices"
+  ]
+ },
+ {
+  "op": "gdn_conv",
+  "tier": "xv",
+  "title": "Causal convolution over 4 tokens in every channel of q k v, then SiLU",
+  "version": "xv-1",
+  "applies_to": "Gated DeltaNet layers: Qwen3.5 / 3.6 MoE",
+  "params": {
+   "taps": 4
+  },
+  "uses": [
+   "fn_silu"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "C"
+    ]
+   },
+   {
+    "name": "w",
+    "dtype": "bf16",
+    "shape": [
+     "C",
+     4
+    ]
+   },
+   {
+    "name": "before",
+    "dtype": "bf16",
+    "shape": [
+     3,
+     "C"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "C"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "acc = +0",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "for j = 0, 1, 2, 3: p_j = x[t - 3 + j] * w[j], one bf16 multiplication (tokens before the sequence are zero)",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "acc = acc + p_j, in the order of j",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y = acc * sigmoid(acc)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_silu"
+    ]
+   },
+   {
+    "do": "round to bf16",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "fixed_tree",
+   "tree": "(((0 + p0) + p1) + p2) + p3, oldest token first"
+  },
+  "limits": [
+   "the products are rounded to bf16 because both operands are bf16 in the source; an fp32 multiply-add gives other bits",
+   "the sum of four bf16 values is mostly exact, so another order seldom changes a result; the order is part of the plan all the same",
+   "for one chain of tokens only. For a tree of drafts (more than one candidate per position) the update kernel has a second branch, which adds the newest token first and gives other bits: that branch is not part of this plan"
+  ],
+  "graph_rules": [
+   "gdn_conv"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction",
+   "allow_half_arithmetic"
+  ],
+  "ref": "samepath_spec.ref.gdn:gdn_conv",
+  "source": [
+   "kernels/ops/mamba/causal_conv1d_triton.py:_causal_conv1d_fwd_kernel",
+   "kernels/ops/mamba/causal_conv1d_triton.py:_causal_conv1d_update_kernel",
+   "kernels/ops/attention/triton_gdn_fused_proj.py:_fused_qkvzba_causal_conv1d_update_contiguous_kernel"
+  ]
+ },
+ {
+  "op": "gdn_gate",
+  "tier": "xv",
+  "title": "Decay exponent g and write strength beta of every token and value head",
+  "version": "xv-1",
+  "applies_to": "Gated DeltaNet layers: Qwen3.5 / 3.6 MoE",
+  "params": {
+   "softplus_threshold": 20
+  },
+  "uses": [
+   "fn_exp",
+   "fn_sigmoid",
+   "fn_softplus"
+  ],
+  "inputs": [
+   {
+    "name": "a",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   },
+   {
+    "name": "b",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   },
+   {
+    "name": "a_log",
+    "dtype": "bf16",
+    "shape": [
+     "HV"
+    ]
+   },
+   {
+    "name": "dt_bias",
+    "dtype": "bf16",
+    "shape": [
+     "HV"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "g",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   },
+   {
+    "name": "beta",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "x = a + dt_bias",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "s = softplus(x) = log(1 + exp(min(x, 20))) if x <= 20, else x",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_softplus"
+    ]
+   },
+   {
+    "do": "g = -exp(A_log) * s",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp"
+    ]
+   },
+   {
+    "do": "beta = sigmoid(b), rounded to bf16",
+    "dtype": "bf16",
+    "round": "rn_bf16",
+    "fn": [
+     "fn_sigmoid"
+    ]
+   },
+   {
+    "do": "beta is used as fp32",
+    "dtype": "fp32",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [
+   "gdn_recurrence"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction"
+  ],
+  "ref": "samepath_spec.ref.gdn:gdn_gate",
+  "source": [
+   "kernels/ops/attention/fla/fused_gdn_gating.py:fused_gdn_gating_kernel"
+  ]
+ },
+ {
+  "op": "gdn_l2norm",
+  "tier": "xv",
+  "title": "Query and key heads divided by their length",
+  "version": "xv-1",
+  "applies_to": "Gated DeltaNet layers: Qwen3.5 / 3.6 MoE",
+  "params": {
+   "eps": 1e-06
+  },
+  "uses": [
+   "fn_div",
+   "fn_sqrt",
+   "fn_sum"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     128
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     128
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "s = sum(x_d * x_d) over the 128 values; every square is one fp32 multiplication",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sum"
+    ]
+   },
+   {
+    "do": "n = sqrt(s + 1e-6)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sqrt"
+    ]
+   },
+   {
+    "do": "y_d = x_d / n",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_div"
+    ]
+   },
+   {
+    "do": "round to bf16",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_fixed_point",
+   "fraction_bits": 42
+  },
+  "graph_rules": [
+   "gdn_recurrence"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction",
+   "no_ftz"
+  ],
+  "ref": "samepath_spec.ref.gdn:gdn_l2norm",
+  "source": [
+   "kernels/ops/attention/fla/l2norm.py:l2norm_fwd_kernel",
+   "kernels/ops/attention/fla/l2norm.py:gdn_prefill_qkv_prepare_kernel"
+  ]
+ },
+ {
+  "op": "gdn_recurrence",
+  "tier": "xv",
+  "title": "The gated delta rule S <- S exp(g) + k (beta (v - k S))^T and the read-out q S, in chunks of 64 tokens at absolute multiples of 64",
+  "version": "xv-1",
+  "applies_to": "Gated DeltaNet layers: Qwen3.5 / 3.6 MoE",
+  "params": {
+   "chunk": 64,
+   "block": 16,
+   "head": 128,
+   "scale": 0.0883883461356163
+  },
+  "uses": [
+   "fn_cumsum",
+   "fn_exp",
+   "fn_safe_exp",
+   "fn_sum"
+  ],
+  "inputs": [
+   {
+    "name": "q",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HK",
+     128
+    ]
+   },
+   {
+    "name": "k",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HK",
+     128
+    ]
+   },
+   {
+    "name": "v",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV",
+     128
+    ]
+   },
+   {
+    "name": "g",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   },
+   {
+    "name": "beta",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   },
+   {
+    "name": "state",
+    "dtype": "fp32",
+    "shape": [
+     "HV",
+     128,
+     128
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV",
+     128
+    ]
+   },
+   {
+    "name": "state",
+    "dtype": "fp32",
+    "shape": [
+     "HV",
+     128,
+     128
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "G_r = prefix sum of g from the chunk start to row r",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_cumsum"
+    ],
+    "note": "its scale comes from the largest |g| among the rows of the chunk seen so far"
+   },
+   {
+    "do": "d_rj = dot(k_r, k_j), one fma chain over the 128 columns, for j <= r",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "A_rj = (d_rj * safe_exp(G_r - G_j)) * beta_r for j < r, else 0",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_safe_exp"
+    ]
+   },
+   {
+    "do": "row r of (I + A)^-1, diagonal block of 16: n_j = 0 - A_rj; inv_rc = n_c + sum over c < j < r of (n_j * inv_jc) for c < r, inv_rr = 1",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sum"
+    ],
+    "note": "only the products go through fn_sum; n_j and n_c are used as they are"
+   },
+   {
+    "do": "row r of (I + A)^-1, blocks p to the left: for the nearest block 0 - (inv_r . A_p) . inv_pp; for the others 0 - inv_r . (A_p . inv_pp + ... + A_(s-1) . inv_(s-1)p); every product is an fma chain in increasing index, and the sum in brackets is one chain through all its blocks",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "the row is kept in fp32 for later rows; a_j = inv_rj rounded to bf16",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "v_j * beta_j, and (k_j * beta_j) * exp(G_j), each rounded to bf16",
+    "dtype": "bf16",
+    "round": "rn_bf16",
+    "fn": [
+     "fn_exp"
+    ]
+   },
+   {
+    "do": "u = chain over j <= r of fma(a_j, v_j beta_j, .); w = chain over j <= r of fma(a_j, k_j beta_j exp(G_j), .); both rounded to bf16",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "n_r = u - chain over the 128 key columns of fma(w_d, bf16(S_d), .)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "o = chain over the 128 key columns of fma(q_d, bf16(S_d), .); q_r . k_j the same way",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "c_j = (q_r . k_j) * safe_exp(G_r - G_j), rounded to bf16",
+    "dtype": "bf16",
+    "round": "rn_bf16",
+    "fn": [
+     "fn_safe_exp"
+    ]
+   },
+   {
+    "do": "m = chain over j <= r of fma(c_j, bf16(n_j), .)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "the chain goes on over the empty rows up to 63 with c_j = +0: a sum of -0 becomes +0"
+   },
+   {
+    "do": "y = (o * exp(G_r)) * 128^-0.5 + m * 128^-0.5: two products, one addition",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp"
+    ]
+   },
+   {
+    "do": "round to bf16",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "after row 63 only: S = S * exp(G_63) + (chain over j of fma(k_j, bf16(n_j * safe_exp(G_63 - G_j)), .)); S is stored in fp32",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp",
+     "fn_safe_exp"
+    ],
+    "note": "a stored -0 counts as +0"
+   }
+  ],
+  "reduction": {
+   "kind": "fma_chain",
+   "order": "increasing column index over the 128 head columns; increasing row index inside the chunk",
+   "then": {
+    "kind": "exact_fixed_point",
+    "fraction_bits": 42
+   }
+  },
+  "limits": [
+   "value head h reads key head h / (HV / HK)",
+   "row 0 of the arrays is the start of a chunk",
+   "the scale of the prefix sum depends on which rows of a chunk are processed together (decode: rows up to r; prefill: all rows of the call); a result can only differ if |g| inside one chunk spans more than a factor 2^19",
+   "for one chain of tokens only, not for a tree of drafts: the engine refuses one"
+  ],
+  "graph_rules": [
+   "gdn_recurrence"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction"
+  ],
+  "ref": "samepath_spec.ref.gdn:gdn_recurrence",
+  "source": [
+   "srt/layers/attention/linear/gdn_incr.py:gdn_incr_kkt_row_kernel",
+   "srt/layers/attention/linear/gdn_incr.py:gdn_incr_rowdec_kernel",
+   "srt/batch_invariant_ops/xv_attn_hip.hip:xv_kkt_row_kernel",
+   "srt/batch_invariant_ops/xv_attn_hip.hip:xv_kkt_row_kernel",
+   "srt/batch_invariant_ops/xv_attn_hip.hip:xv_gdn_rowdec_kernel",
+   "srt/batch_invariant_ops/xv_attn_hip.hip:gdn_chunk_state",
+   "kernels/ops/attention/fla/chunk_fwd.py:chunk_gated_delta_rule_fwd_kkt_solve_kernel",
+   "kernels/ops/attention/fla/cumsum.py:chunk_local_cumsum_scalar_kernel"
+  ]
+ },
+ {
+  "op": "gdn_out",
+  "tier": "xv",
+  "title": "RMS norm of every value head times silu(z)",
+  "version": "xv-1",
+  "applies_to": "Gated DeltaNet layers: Qwen3.5 / 3.6 MoE",
+  "params": {
+   "eps": 1e-06
+  },
+  "uses": [
+   "fn_rsqrt",
+   "fn_sigmoid",
+   "fn_sum"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV",
+     128
+    ]
+   },
+   {
+    "name": "z",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV 128"
+    ]
+   },
+   {
+    "name": "w",
+    "dtype": "bf16",
+    "shape": [
+     128
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV 128"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "s = sum(x_d * x_d) over the 128 values; every square is one fp32 multiplication",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sum"
+    ]
+   },
+   {
+    "do": "r = rsqrt(s / 128 + eps)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_rsqrt"
+    ],
+    "note": "the division by 128 is exact"
+   },
+   {
+    "do": "n_d = (x_d * r) * w_d",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "w as stored: this norm has no + 1"
+   },
+   {
+    "do": "n_d * (z_d * sigmoid(z_d))",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sigmoid"
+    ]
+   },
+   {
+    "do": "round to bf16",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_fixed_point",
+   "fraction_bits": 42
+  },
+  "limits": [
+   "the output projection after it is the operator linear with 4 grid cells"
+  ],
+  "graph_rules": [
+   "gdn_out"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction"
+  ],
+  "ref": "samepath_spec.ref.gdn:gdn_out",
+  "source": [
+   "kernels/ops/attention/fla/layernorm_gated.py:_layer_norm_fwd_1pass_kernel"
+  ]
+ },
+ {
+  "op": "gdn_inproj",
+  "tier": "family",
+  "title": "Input projections on bf16 tensor cores",
+  "version": "family-1",
+  "applies_to": "Gated DeltaNet layers: Qwen3.5 / 3.6 MoE",
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "H"
+    ]
+   },
+   {
+    "name": "w_qkvz",
+    "dtype": "bf16",
+    "shape": [
+     "8192 + 4096",
+     "H"
+    ]
+   },
+   {
+    "name": "w_ba",
+    "dtype": "bf16",
+    "shape": [
+     "2 HV",
+     "H"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "qkv",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "(2 HK + HV) 128"
+    ]
+   },
+   {
+    "name": "z",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV 128"
+    ]
+   },
+   {
+    "name": "b",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   },
+   {
+    "name": "a",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "acc = dot(x, w, acc) in increasing K, from acc = 0; one tensor-core step takes 16 columns",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "inside one tensor-core step: not published"
+   },
+   {
+    "do": "y = acc",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "hardware_chain",
+   "group": 16,
+   "order": "increasing K"
+  },
+  "limits": [
+   "the same arithmetic as the operator linear"
+  ],
+  "graph_rules": [
+   "gdn_inproj"
+  ],
+  "compiled_rules": [
+   "bf16_tensor_core_only",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "bf16 tensor cores: the vendor does not document how one step aligns and rounds its products",
+  "source": [
+   "srt/batch_invariant_ops/batch_invariant_ops.py:matmul_kernel_persistent"
+  ]
+ },
+ {
+  "op": "gdn_conv",
+  "tier": "family",
+  "title": "Causal convolution over 4 tokens, then SiLU",
+  "version": "family-1",
+  "applies_to": "Gated DeltaNet layers: Qwen3.5 / 3.6 MoE",
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "C"
+    ]
+   },
+   {
+    "name": "w",
+    "dtype": "bf16",
+    "shape": [
+     "C",
+     4
+    ]
+   },
+   {
+    "name": "before",
+    "dtype": "bf16",
+    "shape": [
+     3,
+     "C"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "C"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "acc = +0; for j = 0..3: p_j = x[t - 3 + j] * w[j], one bf16 multiplication",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "acc = acc + p_j, in the order of j",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y = acc * sigmoid(acc)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "fixed_tree",
+   "tree": "(((0 + p0) + p1) + p2) + p3, oldest token first"
+  },
+  "graph_rules": [
+   "gdn_conv"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "hardware exponential and division: their last bits belong to the GPU family",
+  "source": [
+   "kernels/ops/mamba/causal_conv1d_triton.py:_causal_conv1d_fwd_kernel",
+   "kernels/ops/mamba/causal_conv1d_triton.py:_causal_conv1d_update_kernel",
+   "kernels/ops/attention/triton_gdn_fused_proj.py:_fused_qkvzba_causal_conv1d_update_contiguous_kernel"
+  ]
+ },
+ {
+  "op": "gdn_gate",
+  "tier": "family",
+  "title": "Decay exponent g and write strength beta",
+  "version": "family-1",
+  "applies_to": "Gated DeltaNet layers: Qwen3.5 / 3.6 MoE",
+  "inputs": [
+   {
+    "name": "a",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   },
+   {
+    "name": "b",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   },
+   {
+    "name": "a_log",
+    "dtype": "bf16",
+    "shape": [
+     "HV"
+    ]
+   },
+   {
+    "name": "dt_bias",
+    "dtype": "bf16",
+    "shape": [
+     "HV"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "g",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   },
+   {
+    "name": "beta",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "x = a + dt_bias",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "s = log(1 + exp(x)) if x <= 20, else x",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "g = -exp(A_log) * s",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "sigmoid(b)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "beta",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [
+   "gdn_recurrence"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "hardware exponential and logarithm: their last bits belong to the GPU family",
+  "source": [
+   "kernels/ops/attention/fla/fused_gdn_gating.py:fused_gdn_gating_kernel"
+  ]
+ },
+ {
+  "op": "gdn_l2norm",
+  "tier": "family",
+  "title": "Query and key heads divided by their length",
+  "version": "family-1",
+  "applies_to": "Gated DeltaNet layers: Qwen3.5 / 3.6 MoE",
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     128
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     128
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "s = sum(x_d * x_d) over the 128 values, a tree that the compiler builds",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y_d = x_d / sqrt(s + 1e-6)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "the compiler may use approximate forms"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "compiler_tree",
+   "order": "one block over the 128 values of a head; the tree follows from the launch configuration"
+  },
+  "graph_rules": [
+   "gdn_recurrence"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "compiler tree, hardware square root and division",
+  "source": [
+   "kernels/ops/attention/fla/l2norm.py:l2norm_fwd_kernel",
+   "kernels/ops/attention/fla/l2norm.py:gdn_prefill_qkv_prepare_kernel"
+  ]
+ },
+ {
+  "op": "gdn_recurrence",
+  "tier": "family",
+  "title": "The gated delta rule in chunks of 64 tokens at absolute multiples of 64, on tensor cores",
+  "version": "family-1",
+  "applies_to": "Gated DeltaNet layers: Qwen3.5 / 3.6 MoE",
+  "params": {
+   "chunk": 64,
+   "block": 16,
+   "head": 128
+  },
+  "inputs": [
+   {
+    "name": "q",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HK",
+     128
+    ]
+   },
+   {
+    "name": "k",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HK",
+     128
+    ]
+   },
+   {
+    "name": "v",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV",
+     128
+    ]
+   },
+   {
+    "name": "g",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   },
+   {
+    "name": "beta",
+    "dtype": "fp32",
+    "shape": [
+     "T",
+     "HV"
+    ]
+   },
+   {
+    "name": "state",
+    "dtype": "fp32",
+    "shape": [
+     "HV",
+     128,
+     128
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV",
+     128
+    ]
+   },
+   {
+    "name": "state",
+    "dtype": "fp32",
+    "shape": [
+     "HV",
+     128,
+     128
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "G_r = prefix sum of g from the chunk start, in fp32 in the order of the hardware scan",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "d_rj = dot(k_r, k_j), blocks of 64 columns, bf16 tensor cores",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "A_rj = (d_rj * exp(G_r - G_j)) * beta_r for j < r",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "diagonal block of 16 of (I + A)^-1: forward substitution, each sum a tree over 16 values that the compiler builds",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "blocks to the left: products of 16 x 16 matrices of fp32 values",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "TF32 tensor cores on NVIDIA: the operands keep 11 significant bits"
+   },
+   {
+    "do": "u, w, n = u - w S, o = q S, m = c . n: dots on bf16 tensor cores; the operands are rounded to bf16 as in the xv tier",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "y = (o * exp(G_r)) * 128^-0.5 + m * 128^-0.5",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   },
+   {
+    "do": "after row 63: S = S * exp(G_63) + dot(k^T, bf16(n * exp(G_63 - G)))",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "S is stored in fp32"
+   }
+  ],
+  "reduction": {
+   "kind": "hardware_chain",
+   "group": 64,
+   "order": "two blocks of 64 columns in increasing index; rows of the chunk in one block"
+  },
+  "limits": [
+   "uses TF32 tensor cores for the products inside the triangular solve",
+   "for one chain of tokens only, not for a tree of drafts: the engine refuses one"
+  ],
+  "graph_rules": [
+   "gdn_recurrence"
+  ],
+  "compiled_rules": [
+   "bf16_or_tf32_tensor_core_only",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "bf16 and TF32 tensor cores, hardware exponential, compiler trees",
+  "source": [
+   "srt/layers/attention/linear/gdn_incr.py:gdn_incr_kkt_row_kernel",
+   "srt/layers/attention/linear/gdn_incr.py:gdn_incr_fused_decode_kernel",
+   "srt/layers/attention/linear/gdn_incr.py:gdn_incr_fused_verify_kernel",
+   "kernels/ops/attention/fla/chunk_fwd.py:chunk_gated_delta_rule_fwd_kkt_solve_kernel"
+  ]
+ },
+ {
+  "op": "gdn_out",
+  "tier": "family",
+  "title": "RMS norm of every value head times silu(z)",
+  "version": "family-1",
+  "applies_to": "Gated DeltaNet layers: Qwen3.5 / 3.6 MoE",
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV",
+     128
+    ]
+   },
+   {
+    "name": "z",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV 128"
+    ]
+   },
+   {
+    "name": "w",
+    "dtype": "bf16",
+    "shape": [
+     128
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "T",
+     "HV 128"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "s = sum(x_d * x_d) over the 128 values, a tree that the compiler builds",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "r = rsqrt(s / 128 + eps)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "n_d = (x_d * r) * w_d",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "n_d * (z_d * sigmoid(z_d))",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "compiler_tree",
+   "order": "one block over the 128 values of a head; the tree follows from the launch configuration"
+  },
+  "graph_rules": [
+   "gdn_out"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "compiler tree, approximate reciprocal square root, hardware exponential",
+  "source": [
+   "kernels/ops/attention/fla/layernorm_gated.py:_layer_norm_fwd_1pass_kernel"
+  ]
+ }
+]

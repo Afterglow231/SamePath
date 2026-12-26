@@ -1,0 +1,57 @@
+{
+ "engine": "sample",
+ "kernels": [
+  {
+   "name": "router_gate_matvec_kernel",
+   "file": "kernels/ops/moe/router.py",
+   "lang": "triton",
+   "launch_sites": [
+    {
+     "file": "kernels/ops/moe/router.py",
+     "func": "router_gate_matvec",
+     "fingerprint": "873431b115791ce7"
+    }
+   ],
+   "plan_op": "linear",
+   "tier": [
+    "family"
+   ],
+   "arch": [
+    "sm90",
+    "sm100"
+   ],
+   "attrs": {
+    "pdl": false,
+    "fp_fusion": true
+   },
+   "evidence": {
+    "op_test": null,
+    "status": "registry"
+   },
+   "fingerprint": "a8fd88f491f42593"
+  }
+ ],
+ "torch_sites": [
+  {
+   "file": "srt/models/qwen2_moe.py",
+   "func": "MoEGate.forward",
+   "call": "sglang.kernels.ops.moe.router.router_gate_matvec",
+   "n": 0,
+   "fingerprint": "0ef3ea6d7d426b39",
+   "reason": "sample: vendor",
+   "disposition": "exact",
+   "plan_op": null
+  },
+  {
+   "file": "kernels/ops/moe/router.py",
+   "func": "router_gate_matvec",
+   "call": "sglang.kernels.jit.utils.is_arch_support_pdl",
+   "n": 0,
+   "fingerprint": "873431b115791ce7",
+   "reason": "sample: vendor",
+   "disposition": "exact",
+   "plan_op": null
+  }
+ ],
+ "pdl_gates": {}
+}

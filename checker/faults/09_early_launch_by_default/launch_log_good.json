@@ -1,0 +1,47 @@
+{
+ "format": "samepath-launch-log/2",
+ "arch": "sm90",
+ "versions": {},
+ "env": {
+  "SGLANG_DET_PRESET": "family"
+ },
+ "engine_pdl": false,
+ "installed_after": [],
+ "unseen_packages": [],
+ "files": {},
+ "graphs": {
+  "replays": 0,
+  "replays_of_unrecorded_graphs": 0
+ },
+ "note": "synthetic recorder fixture",
+ "exact_ops": {},
+ "other_libraries": [],
+ "kernels": [
+  {
+   "name": "router_gate_matvec_kernel",
+   "qualname": "router_gate_matvec_kernel",
+   "file": "kernels/ops/moe/router.py",
+   "lang": "triton",
+   "attrs": {
+    "pdl": false,
+    "is_debug": false,
+    "fp_fusion": true
+   },
+   "flags": {},
+   "hash": null,
+   "phase": "serve",
+   "captured": false,
+   "model": null,
+   "count": 1,
+   "torch_ops_logged": true,
+   "site": {
+    "file": "kernels/ops/moe/router.py",
+    "line": 16,
+    "func": "router_gate_matvec",
+    "call": "router_gate_matvec_kernel"
+   }
+  }
+ ],
+ "torch_ops": [],
+ "collectives": []
+}

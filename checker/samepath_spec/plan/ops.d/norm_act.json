@@ -1,0 +1,2102 @@
+[
+ {
+  "op": "fn_exp2",
+  "kind": "function",
+  "tier": "xv",
+  "title": "2^x",
+  "version": "xv-1",
+  "params": {
+   "clamp": [
+    -150.0,
+    128.0
+   ],
+   "c": [
+    1.3215486790144307e-06,
+    1.525273380405984e-05,
+    0.00015403530393381606,
+    0.0013333558146428443,
+    0.009618129107628477,
+    0.05550410866482158,
+    0.2402265069591007,
+    0.6931471805599453,
+    1.0
+   ],
+   "zero_below": -126,
+   "infinite_above": 127
+  },
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "x = min(max(x, -150), 128)",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "n = floor(x + 0.5)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "the addition rounds; floor is exact"
+   },
+   {
+    "do": "f = x - n, in [-0.5, 0.5]",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "exact for every x but one: x = 0.49999997 has n = 1, and x - 1 = -0.50000003 rounds to -0.5"
+   },
+   {
+    "do": "p = c[0]; p = fma(p, f, c[i]) for i = 1, 2, ...",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "8 fma, each rounded once"
+   },
+   {
+    "do": "p * 2^n; 0 if n < -126, infinity if n > 127",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "exact unless the result is subnormal: n = -126 and p < 1"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:exp2",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_exp2"
+  ]
+ },
+ {
+  "op": "fn_exp",
+  "kind": "function",
+  "tier": "xv",
+  "title": "e^x = 2^(x log2 e)",
+  "version": "xv-1",
+  "params": {
+   "log2_e": 1.4426950408889634
+  },
+  "uses": [
+   "fn_exp2"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "t = x * 1.4426950408889634",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y = exp2(t)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp2"
+    ]
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:exp",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_exp"
+  ]
+ },
+ {
+  "op": "fn_safe_exp",
+  "kind": "function",
+  "tier": "xv",
+  "title": "e^x for x <= 0, otherwise 0",
+  "version": "xv-1",
+  "uses": [
+   "fn_exp"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "t = x if x <= 0 else -infinity",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "y = exp(t)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp"
+    ]
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.gdn:safe_exp",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_safe_exp"
+  ]
+ },
+ {
+  "op": "fn_rcp",
+  "kind": "function",
+  "tier": "xv",
+  "title": "1 / x by Newton steps",
+  "version": "xv-1",
+  "params": {
+   "seed": 2129859011,
+   "steps": 4
+  },
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "y = fp32 with the bits 0x7EF311C3 - bits(|x|)",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "4 times: e = fma(-|x|, y, 1); y = fma(y, e, y)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "the sign of x",
+    "dtype": "fp32",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "limits": [
+   "for 2^-126 <= |x| <= 2^126. For larger x the start value is subnormal or wraps around, and the result can be 0, NaN or infinity instead of 1 / x",
+   "not always the correctly rounded quotient: the result is defined by these steps"
+  ],
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:rcp",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_rcp"
+  ]
+ },
+ {
+  "op": "fn_div",
+  "kind": "function",
+  "tier": "xv",
+  "title": "a / b by the reciprocal and one correction",
+  "version": "xv-1",
+  "uses": [
+   "fn_rcp"
+  ],
+  "inputs": [
+   {
+    "name": "a",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   },
+   {
+    "name": "b",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "r = rcp(b)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_rcp"
+    ]
+   },
+   {
+    "do": "q = a * r",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "e = fma(-b, q, a)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y = fma(r, e, q)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "limits": [
+   "the last bit can differ from the IEEE quotient"
+  ],
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:div",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_div"
+  ]
+ },
+ {
+  "op": "fn_rsqrt",
+  "kind": "function",
+  "tier": "xv",
+  "title": "1 / sqrt(x) by Newton steps",
+  "version": "xv-1",
+  "params": {
+   "seed": 1597463007,
+   "steps": 3
+  },
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "y = fp32 with the bits 0x5F3759DF - (bits(x) >> 1)",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "h = 0.5 * x",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "exact unless h is subnormal: x < 2^-125"
+   },
+   {
+    "do": "3 times: t = y * y; u = fma(-h, t, 1.5); y = y * u",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "limits": [
+   "for positive normal x"
+  ],
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:rsqrt",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_rsqrt"
+  ]
+ },
+ {
+  "op": "fn_sqrt",
+  "kind": "function",
+  "tier": "xv",
+  "title": "sqrt(x) by the reciprocal root and one correction",
+  "version": "xv-1",
+  "params": {
+   "smallest": 1.1754943508222875e-38
+  },
+  "uses": [
+   "fn_rsqrt"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "z = max(x, 2^-126)",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "r = rsqrt(z)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_rsqrt"
+    ]
+   },
+   {
+    "do": "s = z * r",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "e = fma(-s, s, z)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "s = fma(0.5 * r, e, s); 0 if x <= 0",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:sqrt",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_sqrt"
+  ]
+ },
+ {
+  "op": "fn_log2",
+  "kind": "function",
+  "tier": "xv",
+  "title": "log2(x) by the odd series of atanh",
+  "version": "xv-1",
+  "params": {
+   "split": 1.4142135623730951,
+   "c": [
+    0.22195308321368667,
+    0.2623081892525388,
+    0.3205988979753252,
+    0.4121985831111324,
+    0.5770780163555853,
+    0.9617966939259756,
+    2.8853900817779268
+   ]
+  },
+  "uses": [
+   "fn_div"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "x = m 2^e with m in [1, 2); if m > 1.4142135623730951: m = m / 2, e = e + 1",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "t = m - 1",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "u = t + 2",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "s = div(t, u)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_div"
+    ]
+   },
+   {
+    "do": "z = s * s",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "p = c[0]; p = fma(p, z, c[i]) for i = 1, 2, ...",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y = fma(p, s, e)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "limits": [
+   "for positive normal x"
+  ],
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:log2",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_log2"
+  ]
+ },
+ {
+  "op": "fn_log",
+  "kind": "function",
+  "tier": "xv",
+  "title": "ln(x)",
+  "version": "xv-1",
+  "params": {
+   "ln_2": 0.6931471805599453
+  },
+  "uses": [
+   "fn_log2"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "y = log2(x) * 0.6931471805599453",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_log2"
+    ]
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:log",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_log"
+  ]
+ },
+ {
+  "op": "fn_sigmoid",
+  "kind": "function",
+  "tier": "xv",
+  "title": "1 / (1 + e^-x)",
+  "version": "xv-1",
+  "params": {
+   "clamp": [
+    -80.0,
+    80.0
+   ]
+  },
+  "uses": [
+   "fn_exp",
+   "fn_rcp"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "x = min(max(x, -80), 80)",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "a = exp(-x)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp"
+    ]
+   },
+   {
+    "do": "b = 1 + a",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y = rcp(b)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_rcp"
+    ]
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:sigmoid",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_sigmoid"
+  ]
+ },
+ {
+  "op": "fn_silu",
+  "kind": "function",
+  "tier": "xv",
+  "title": "x sigmoid(x)",
+  "version": "xv-1",
+  "uses": [
+   "fn_sigmoid"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "y = x * sigmoid(x)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sigmoid"
+    ],
+    "note": "the sigmoid sees the clamped x, the product the original one"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:silu",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_silu"
+  ]
+ },
+ {
+  "op": "fn_softplus",
+  "kind": "function",
+  "tier": "xv",
+  "title": "ln(1 + e^x)",
+  "version": "xv-1",
+  "params": {
+   "threshold": 20.0
+  },
+  "uses": [
+   "fn_exp",
+   "fn_log"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "a = exp(min(x, 20))",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp"
+    ]
+   },
+   {
+    "do": "b = 1 + a",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y = log(b); x itself if x > 20",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_log"
+    ]
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:softplus",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_softplus"
+  ]
+ },
+ {
+  "op": "fn_tanh",
+  "kind": "function",
+  "tier": "xv",
+  "title": "tanh(x)",
+  "version": "xv-1",
+  "params": {
+   "split": 0.55,
+   "clamp": 10.0,
+   "c": [
+    0.0023960883263498545,
+    -0.008414180018007755,
+    0.02178289368748665,
+    -0.05395966023206711,
+    0.13333293795585632,
+    -0.3333333134651184
+   ]
+  },
+  "uses": [
+   "fn_exp",
+   "fn_rcp"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "a = |x|",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "s = a * a",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "p = c[0]; p = fma(p, s, c[i]) for i = 1, 2, ...",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "small = fma(a * s, p, a)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "b = exp(2 min(a, 10)); b = b + 1",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp"
+    ]
+   },
+   {
+    "do": "big = 1 - 2 rcp(b)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_rcp"
+    ]
+   },
+   {
+    "do": "small if a < 0.55 else big, with the sign of x",
+    "dtype": "fp32",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:tanh",
+  "source": [],
+  "source_note": "Gemma 4 operator for the TPU extension."
+ },
+ {
+  "op": "fn_erf",
+  "kind": "function",
+  "tier": "xv",
+  "title": "erf(x)",
+  "version": "xv-1",
+  "params": {
+   "split": 0.921875,
+   "clamp": 3.92,
+   "c_small": [
+    8.370669092983007e-05,
+    -0.000814284139778465,
+    0.005201044492423534,
+    -0.026859402656555176,
+    0.11283695697784424,
+    -0.37612634897232056,
+    0.12837916612625122
+   ],
+   "c_big": [
+    -3.595829412006424e-07,
+    7.525438832090003e-06,
+    -6.825198215665296e-05,
+    0.0003329666506033391,
+    -0.0007313265232369304,
+    -0.0016206331783905625,
+    0.021358538419008255,
+    -0.10458312183618546,
+    -0.6356688737869263,
+    -1.1286723613739014,
+    4.0337930840905756e-05
+   ]
+  },
+  "uses": [
+   "fn_exp"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "a = |x|",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "s = a * a",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "p = c_small[0]; p = fma(p, s, c_small[i])",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "small = fma(a, p, a)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "b = min(a, 3.92)",
+    "dtype": "fp32",
+    "round": "exact"
+   },
+   {
+    "do": "q = c_big[0]; q = fma(q, b, c_big[i])",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "big = 1 - exp(q); 1 if a > 3.92",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_exp"
+    ]
+   },
+   {
+    "do": "small if a < 0.921875 else big, with the sign of x",
+    "dtype": "fp32",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:erf",
+  "source": [],
+  "source_note": "Gemma 4 operator for the TPU extension."
+ },
+ {
+  "op": "fn_gelu_tanh",
+  "kind": "function",
+  "tier": "xv",
+  "title": "GELU, tanh form",
+  "version": "xv-1",
+  "params": {
+   "sqrt_2_over_pi": 0.7978845608028654,
+   "cubic": 0.044715
+  },
+  "uses": [
+   "fn_tanh"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "c = (x * x) * x",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "u = 0.7978845608028654 * (x + 0.044715 * c)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "multiply, add, multiply: three roundings, no fma"
+   },
+   {
+    "do": "b = 1 + tanh(u)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_tanh"
+    ]
+   },
+   {
+    "do": "y = (0.5 * x) * b",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:gelu_tanh",
+  "source": [],
+  "source_note": "Gemma 4 operator for the TPU extension."
+ },
+ {
+  "op": "fn_gelu_erf",
+  "kind": "function",
+  "tier": "xv",
+  "title": "GELU, erf form",
+  "version": "xv-1",
+  "params": {
+   "sqrt_half": 0.7071067811865476
+  },
+  "uses": [
+   "fn_erf"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "*"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "u = x * 0.7071067811865476",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "b = 1 + erf(u)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_erf"
+    ]
+   },
+   {
+    "do": "y = (0.5 * x) * b",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:gelu_erf",
+  "source": [],
+  "source_note": "Gemma 4 operator for the TPU extension."
+ },
+ {
+  "op": "fn_sum",
+  "kind": "function",
+  "tier": "xv",
+  "title": "Sum of fp32 values that does not depend on the order",
+  "version": "xv-1",
+  "params": {
+   "fraction_bits": 42,
+   "max_terms": 1048576
+  },
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "M"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "m = max|x|, em = its exponent; k = min(max(42 - em, -126), 126)",
+    "dtype": "int32",
+    "round": "exact"
+   },
+   {
+    "do": "q = integer part of x * 2^k",
+    "dtype": "int64",
+    "round": "trunc"
+   },
+   {
+    "do": "s = sum of q",
+    "dtype": "int64",
+    "round": "exact"
+   },
+   {
+    "do": "s as fp32",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y = s * 2^-k; 0 if m = 0",
+    "dtype": "fp32",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_fixed_point",
+   "fraction_bits": 42,
+   "scale": "from the largest magnitude of the row",
+   "accumulator": "int64"
+  },
+  "limits": [
+   "at most 2^20 terms",
+   "every term is finite: chips convert infinity and NaN to different integers",
+   "the last product is exact unless it overflows: s is an integer and 2^-k is at least 2^-126"
+  ],
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.ops:xsum",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_sum"
+  ]
+ },
+ {
+  "op": "fn_cumsum",
+  "kind": "function",
+  "tier": "xv",
+  "title": "Prefix sums that do not depend on the order",
+  "version": "xv-1",
+  "params": {
+   "fraction_bits": 42,
+   "max_terms": 1048576
+  },
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "k as in fn_sum, from the largest magnitude of the whole row",
+    "dtype": "int32",
+    "round": "exact"
+   },
+   {
+    "do": "q = integer part of x * 2^k",
+    "dtype": "int64",
+    "round": "trunc"
+   },
+   {
+    "do": "s_i = q_0 + ... + q_i",
+    "dtype": "int64",
+    "round": "exact"
+   },
+   {
+    "do": "s_i as fp32",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y_i = s_i * 2^-k; 0 if the row is all zero",
+    "dtype": "fp32",
+    "round": "exact"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_fixed_point",
+   "fraction_bits": 42,
+   "scale": "from the largest magnitude of the row",
+   "accumulator": "int64"
+  },
+  "limits": [
+   "at most 2^20 terms, all finite, as in fn_sum"
+  ],
+  "graph_rules": [],
+  "compiled_rules": [],
+  "ref": "samepath_spec.ref.gdn:cumsum",
+  "source": [
+   "srt/batch_invariant_ops/xv_math.py:xv_cumsum"
+  ]
+ },
+ {
+  "op": "rmsnorm",
+  "tier": "xv",
+  "title": "RMS norm of a row, with the residual addition in front of it when the model has one there",
+  "version": "xv-1",
+  "params": {
+   "inv_n": "fp32(1 / N)"
+  },
+  "uses": [
+   "fn_sum",
+   "fn_rsqrt"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   },
+   {
+    "name": "w",
+    "dtype": "bf16",
+    "shape": [
+     "N"
+    ]
+   },
+   {
+    "name": "eps",
+    "dtype": "fp32",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "s = x, or the unrounded fp32 sum of residual_add",
+    "dtype": "fp32",
+    "round": "exact",
+    "note": "the bf16 copy of the sum goes to the residual stream; the norm does not read it"
+   },
+   {
+    "do": "p_i = s_i * s_i",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "v = sum(p)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sum"
+    ]
+   },
+   {
+    "do": "v = v * fp32(1 / N)",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "r = rsqrt(v + eps)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_rsqrt"
+    ],
+    "note": "the addition of eps rounds once"
+   },
+   {
+    "do": "y = (s * r) * w",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_fixed_point",
+   "fraction_bits": 42,
+   "scale": "from the largest term of the row",
+   "accumulator": "int64",
+   "over": "N"
+  },
+  "limits": [
+   "defined while the sum of the squares is finite",
+   "models that store the scale minus one (Qwen3.5, Qwen3.6) use w = 1 + w', one fp32 addition",
+   "the router norm of Gemma 4 uses w = bf16(scale * bf16(H^-0.5))"
+  ],
+  "graph_rules": [
+   "rmsnorm_pattern"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction",
+   "no_ftz"
+  ],
+  "ref": "samepath_spec.ref.ops:rmsnorm",
+  "source": [
+   "srt/batch_invariant_ops/xv_kernels.py:_xv_rmsnorm_kernel",
+   "srt/layers/layernorm.py:RMSNorm.forward_xv",
+   "srt/layers/layernorm.py:GemmaRMSNorm.forward_xv"
+  ]
+ },
+ {
+  "op": "norm_residual_scale",
+  "tier": "xv",
+  "title": "Gemma 4 layer end: norms, residual addition and layer scalar with one rounding to bf16",
+  "version": "xv-1",
+  "applies_to": "Gemma 4: with experts (two branches) and without (one branch: y goes straight to the residual addition)",
+  "uses": [
+   "fn_sum",
+   "fn_rsqrt"
+  ],
+  "inputs": [
+   {
+    "name": "x1",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   },
+   {
+    "name": "w1",
+    "dtype": "bf16",
+    "shape": [
+     "N"
+    ]
+   },
+   {
+    "name": "x2",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   },
+   {
+    "name": "w2",
+    "dtype": "bf16",
+    "shape": [
+     "N"
+    ]
+   },
+   {
+    "name": "w3",
+    "dtype": "bf16",
+    "shape": [
+     "N"
+    ]
+   },
+   {
+    "name": "r",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   },
+   {
+    "name": "scale",
+    "dtype": "bf16",
+    "shape": [
+     1
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "y1 = norm(x1) * w1 as in rmsnorm, not rounded to bf16",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sum",
+     "fn_rsqrt"
+    ]
+   },
+   {
+    "do": "two branches: c = y1 + norm(x2) * w2",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sum",
+     "fn_rsqrt"
+    ]
+   },
+   {
+    "do": "two branches: y1 = norm(c) * w3",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sum",
+     "fn_rsqrt"
+    ]
+   },
+   {
+    "do": "(y1 + r) * scale",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "one addition and one multiplication, no fma"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "exact_fixed_point",
+   "fraction_bits": 42,
+   "scale": "from the largest term of the row",
+   "accumulator": "int64",
+   "over": "N"
+  },
+  "graph_rules": [
+   "norm_residual_scale"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction",
+   "no_ftz"
+  ],
+  "ref": "samepath_spec.ref.ops:norm_residual_scale",
+  "source": [],
+  "source_note": "Gemma 4 operator for the TPU extension."
+ },
+ {
+  "op": "residual_add",
+  "tier": "xv",
+  "title": "Residual addition",
+  "version": "xv-1",
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   },
+   {
+    "name": "r",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "s",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "N"
+    ]
+   },
+   {
+    "name": "residual",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "s = x + r",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "the next norm reads this value"
+   },
+   {
+    "do": "residual = s",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [
+   "residual_add"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "no_implicit_contraction",
+   "no_ftz"
+  ],
+  "ref": "samepath_spec.ref.ops:residual_add",
+  "source": [
+   "srt/batch_invariant_ops/xv_kernels.py:_xv_rmsnorm_kernel"
+  ]
+ },
+ {
+  "op": "silu_mul",
+  "tier": "xv",
+  "title": "silu(gate) * up",
+  "version": "xv-1",
+  "uses": [
+   "fn_silu"
+  ],
+  "inputs": [
+   {
+    "name": "gate",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "I"
+    ]
+   },
+   {
+    "name": "up",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "I"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "I"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "a = silu(gate)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_silu"
+    ]
+   },
+   {
+    "do": "a * up",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [
+   "silu_gate"
+  ],
+  "compiled_rules": [
+   "no_approx_math",
+   "no_tensor_core"
+  ],
+  "ref": "samepath_spec.ref.ops:silu_mul",
+  "source": [
+   "srt/batch_invariant_ops/xv_kernels.py:_xv_silu_mul_kernel"
+  ]
+ },
+ {
+  "op": "gelu_mul",
+  "tier": "xv",
+  "title": "gelu(gate) * up",
+  "version": "xv-1",
+  "params": {
+   "dense_mlp": "tanh",
+   "experts": "erf"
+  },
+  "uses": [
+   "fn_gelu_tanh",
+   "fn_gelu_erf"
+  ],
+  "inputs": [
+   {
+    "name": "gate",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "I"
+    ]
+   },
+   {
+    "name": "up",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "I"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "I"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "a = gelu(gate): the tanh form in the dense MLP, the erf form in the experts",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_gelu_tanh",
+     "fn_gelu_erf"
+    ]
+   },
+   {
+    "do": "a * up",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "limits": [
+   "Hugging Face runs the experts with the tanh form; SGLang uses erf there, and this plan follows SGLang"
+  ],
+  "graph_rules": [
+   "gelu_gate"
+  ],
+  "compiled_rules": [
+   "no_approx_math",
+   "no_tensor_core"
+  ],
+  "ref": "samepath_spec.ref.ops:gelu_mul",
+  "source": [],
+  "source_note": "Gemma 4 operator for the TPU extension."
+ },
+ {
+  "op": "sigmoid_gate_mul",
+  "tier": "xv",
+  "title": "Attention output times sigmoid(gate)",
+  "version": "xv-1",
+  "applies_to": "full-attention layers of Qwen3.5, Qwen3.6",
+  "uses": [
+   "fn_sigmoid"
+  ],
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "HQ * D"
+    ]
+   },
+   {
+    "name": "gate",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "HQ * D"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "HQ * D"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "g = sigmoid(gate)",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "fn": [
+     "fn_sigmoid"
+    ]
+   },
+   {
+    "do": "x * g",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "limits": [
+   "the engine has a second form, bf16(bf16(sigmoid(g)) * x) with one gate per row (xv_kernels.py:xv_sigmoid_gate_mul). It is reached only when a shared expert runs outside the fused path (DeepEP), and gives other bits"
+  ],
+  "graph_rules": [
+   "sigmoid_gate"
+  ],
+  "compiled_rules": [
+   "no_approx_math",
+   "no_tensor_core"
+  ],
+  "ref": "samepath_spec.ref.ops:sigmoid_gate_mul",
+  "source": [
+   "kernels/ops/elementwise/elementwise.py:_fused_sigmoid_mul_kernel"
+  ]
+ },
+ {
+  "op": "rmsnorm",
+  "tier": "family",
+  "title": "RMS norm of a row: the reduction tree of SGLang's batch-invariant mean, or the Hopper reduction of the vendor kernel for Gemma-type norms",
+  "version": "family-1",
+  "params": {
+   "block": 1024,
+   "gemma_threads_per_row": "8, 16, 32, 64 or 128 by N",
+   "gemma_vector": 8
+  },
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   },
+   {
+    "name": "w",
+    "dtype": "bf16",
+    "shape": [
+     "N"
+    ]
+   },
+   {
+    "name": "eps",
+    "dtype": "fp32",
+    "shape": []
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "s = x, or the unrounded fp32 sum x + residual",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "p_i = s_i * s_i",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "v = mean(p): blocks of 1024 columns, inside a block the tree that the compiler builds; Gemma-type: fma chains per thread, then a butterfly over threads",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "r = rsqrt(v + eps)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "NVIDIA's approximate reciprocal square root"
+   },
+   {
+    "do": "(s * r) * w",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "compiler_tree",
+   "order": "blocks of 1024 in increasing column order; the tree inside a block follows from the launch configuration",
+   "over": "N"
+  },
+  "graph_rules": [
+   "rmsnorm_pattern"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "the approximate reciprocal square root and the compiler's reduction tree have no CPU counterpart here",
+  "source": [
+   "srt/batch_invariant_ops/det_add_rmsnorm.py:_det_add_rmsnorm_pre",
+   "srt/batch_invariant_ops/det_add_rmsnorm.py:_det_add_rmsnorm_post",
+   "srt/batch_invariant_ops/batch_invariant_ops.py:mean_kernel",
+   "srt/batch_invariant_ops/batch_invariant_ops.py:_rms_norm_kernel",
+   "srt/batch_invariant_ops/det_gemma_norm.py:_gemma_norm_kernel"
+  ]
+ },
+ {
+  "op": "residual_add",
+  "tier": "family",
+  "title": "Residual addition",
+  "version": "family-1",
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   },
+   {
+    "name": "r",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "s",
+    "dtype": "fp32",
+    "shape": [
+     "M",
+     "N"
+    ]
+   },
+   {
+    "name": "residual",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "N"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "s = x + r",
+    "dtype": "fp32",
+    "round": "rn_fp32",
+    "note": "the next norm reads this value"
+   },
+   {
+    "do": "residual = s",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [
+   "residual_add"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": "samepath_spec.ref.ops:residual_add",
+  "source": [
+   "srt/batch_invariant_ops/det_add_rmsnorm.py:_det_add_rmsnorm_pre",
+   "srt/batch_invariant_ops/det_gemma_norm.py:_gemma_norm_kernel",
+   "srt/layers/layernorm.py:RMSNorm.forward_cuda"
+  ]
+ },
+ {
+  "op": "silu_mul",
+  "tier": "family",
+  "title": "silu(gate) * up",
+  "version": "family-1",
+  "inputs": [
+   {
+    "name": "gate",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "I"
+    ]
+   },
+   {
+    "name": "up",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "I"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "I"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "a = gate / (1 + exp(-gate))",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "the vendor's fp32 exponential and division; the compiler flags allow approximate forms"
+   },
+   {
+    "do": "a * up",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [
+   "silu_gate"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "hardware exponential and division",
+  "source": [
+   "kernels/ops/activation/activation.py:silu_and_mul",
+   "kernels/jit/csrc/elementwise/activation.cuh:act_and_mul_kernel",
+   "kernels/ops/moe/fused_moe_triton_kernels.py:act_and_mul_kernel"
+  ]
+ },
+ {
+  "op": "sigmoid_gate_mul",
+  "tier": "family",
+  "title": "Attention output times sigmoid(gate)",
+  "version": "family-1",
+  "applies_to": "full-attention layers of Qwen3.5 and Qwen3.6",
+  "inputs": [
+   {
+    "name": "x",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "HQ * D"
+    ]
+   },
+   {
+    "name": "gate",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "HQ * D"
+    ]
+   }
+  ],
+  "outputs": [
+   {
+    "name": "y",
+    "dtype": "bf16",
+    "shape": [
+     "M",
+     "HQ * D"
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "do": "g = sigmoid(gate)",
+    "dtype": "fp32",
+    "round": "hardware",
+    "hw": true,
+    "note": "Triton's sigmoid: hardware exponential and division"
+   },
+   {
+    "do": "x * g",
+    "dtype": "fp32",
+    "round": "rn_fp32"
+   },
+   {
+    "do": "y",
+    "dtype": "bf16",
+    "round": "rn_bf16"
+   }
+  ],
+  "reduction": {
+   "kind": "none"
+  },
+  "graph_rules": [
+   "sigmoid_gate"
+  ],
+  "compiled_rules": [
+   "no_tensor_core",
+   "round_to_nearest"
+  ],
+  "ref": null,
+  "ref_note": "hardware exponential and division",
+  "source": [
+   "kernels/ops/elementwise/elementwise.py:_fused_sigmoid_mul_kernel"
+  ]
+ }
+]
