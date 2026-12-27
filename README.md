@@ -1,9 +1,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/hero-banner-dark.svg">
-    <img src="assets/hero-banner.svg" width="100%" alt="SamePath — Bit-identical LLM inference across NVIDIA, AMD, and TPU.">
+    <img src="assets/hero-banner.svg" width="100%" alt="SamePath — Bit-identical deterministic LLM inference across NVIDIA, AMD, and Google Cloud TPU.">
   </picture>
 </p>
+
+<h3 align="center">SamePath: Full-Stack Deterministic LLM Inference Across NVIDIA, AMD, and TPU</h3>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue?style=plastic" alt="License: Apache 2.0" height="22"></a>
@@ -12,12 +14,18 @@
 </p>
 
 <p align="center">
-  <a href="#architecture">Architecture</a> · <a href="#results">Results</a> · <a href="#roadmap">Roadmap</a> ·
+  <a href="#highlights">Highlights</a> · <a href="#architecture">Architecture</a> · <a href="#results">Results</a> · <a href="#roadmap">Roadmap</a> ·
   <a href="#quick-start">Quick Start</a> · <a href="#verification">Verification</a> ·
   <a href="#supported-configurations">Support</a> · <a href="#repository-layout">Layout</a> · <a href="#citation">Citation</a>
 </p>
 
-**SamePath** serves language models with bit-identical token IDs and FP32 log-probabilities across batch shapes, decoding strategies, tensor-parallel ranks, GPU generations, and accelerator vendors. Fix the BF16 checkpoint, prompt tokens, sampling parameters, and seed; within a tier, every request executes the exact same logical arithmetic.
+**SamePath** is a full-stack **deterministic LLM inference** engine (built on SGLang `0.5.21` plus a JAX/Pallas Cloud TPU extension) that produces bit-identical token IDs and FP32 log-probabilities across batch shapes, decoding strategies, tensor-parallel ranks, GPU generations, and accelerator vendors. Fix the BF16 checkpoint, prompt tokens, sampling parameters, and seed; within a tier, every request executes the exact same logical arithmetic.
+
+## Highlights
+
+- **Bit-Exact Speculative Decoding & Serving Optimizations** — Supports **EAGLE-3**, **MTP**, and **DFlash** speculative decoding alongside dynamic batching, prefix caching, and multi-GPU tensor parallelism (`TP 1/2/4`) with zero output drift. Unlike standard batch-invariant deterministic modes where speculation alters sampled outputs or multi-GPU execution breaks batch invariance, SamePath treats runtime optimizations as pure speedups.
+- **Cross-Generation & Cross-Vendor Hardware Parity** — Exact `8×INT8` BF16-digit matrix products, fixed-order K-grid and all-reduce schedules, and IEEE-754-only transcendental reductions deliver identical token IDs and FP32 log-probabilities across **NVIDIA** (`A100`, `L40S`, `H100`, `H200`, `B200`, `RTX PRO 6000`), **AMD** (`MI300X`, `MI325X`), and **Google Cloud TPU `v6e`**. On NVIDIA Hopper and Blackwell, the `Family` tier unlocks higher-throughput ordered native BF16 execution.
+- **Frozen Numerical Contract & Conformance Checker (`samepath-spec`)** — Decouples logical-coordinate arithmetic from kernel scheduling and ships an executable C++ CPU reference, static source/PDL/binary/graph checker, and fault-injection suite—enabling reproducible LLM evaluation, auditable serving, drift-free kernel optimization, and bit-exact on-policy RL rollouts across heterogeneous fleets.
 
 | Capability | Family | XV (GPU) | XV (TPU Extension) |
 | --- | --- | --- | --- |
